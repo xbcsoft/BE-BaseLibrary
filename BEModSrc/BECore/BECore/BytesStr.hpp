@@ -120,6 +120,7 @@ public:
 	void _capacity(size_t newCapacity) {
 		if (newCapacity < size)
 			throw be::range_error{ (ssize_t)size, (ssize_t)newCapacity };
+		if (newCapacity == 0) { reset(0); return; }
 		if (capacity_ == 0) { //字符串初始可能为引用的情况
 			byte* bak = buf;
 			buf = (byte*)malloc(newCapacity);

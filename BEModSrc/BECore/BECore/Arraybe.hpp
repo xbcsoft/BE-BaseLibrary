@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "BytesStr.hpp"
 
 namespace be {
@@ -211,7 +211,7 @@ private:
 			pArr = (T_ELE*)_stackBuf;
 		} else {
 			//源数组在堆上，分配堆内存
-			pArr = (T_ELE*)malloc(sizeof(T_ELE)*capacity_);
+			pArr = capacity_ ? (T_ELE*)malloc(sizeof(T_ELE)*capacity_) : NULL;
 		}
 		for (int i = 0; i < count; i++) {
 			new(&pArr[i]) T_ELE(arr.pArr[i]);
@@ -256,7 +256,7 @@ inline Arraybe<T_ELE, STACK_CAP>::Arraybe(std::initializer_list<T_ELE> arr,
 		// STACK_CAP = 0，使用堆
 		usingStack = false;
 		capacity_ = count;
-		pArr = (T_ELE*)malloc(count*sizeof(T_ELE));
+		pArr = count ? (T_ELE*)malloc(count*sizeof(T_ELE)) : NULL;
 	}
 
 	// 对缓冲区地址就地拷贝构造元素
@@ -350,6 +350,8 @@ inline int Arraybe<T_ELE, STACK_CAP>::_capacity()
 template<class T_ELE, int STACK_CAP>
 inline void Arraybe<T_ELE, STACK_CAP>::_capacity(int newCapacity)
 {
+	if (newCapacity == capacity_) return;
+
 	if (newCapacity < capacity_) {
 		reset(newCapacity, true, true);
 		return;
@@ -466,28 +468,32 @@ template<typename T_ELE, int STACK_CAP>
 inline void Arraybe<T_ELE, STACK_CAP>::reset(int n /*= 0*/, bool retainContent /*= false*/,
 	bool shrinkCapacity /*= false*/)
 {
-	if (capacity_ && n<=capacity_) {
-		for (int i = n; i < count; ++i)
-			pArr[i].~T_ELE(); //显式析构已超出部分
-		if (shrinkCapacity && !usingStack) {
-			// 只有在堆上才能 shrink
-			T_ELE* tArr = (T_ELE*)malloc(sizeof(T_ELE)*n);
+	if (n <= capacity_) {
+		// 1. 析构不需要保留的旧元素（保留内容时析构 n..count，不保留时析构全部 0..count）
+		for (int i = retainContent ? n : 0; i < count; ++i)
+			pArr[i].~T_ELE();
+
+		// 2. 如果需要收缩堆容量
+		if (shrinkCapacity && !usingStack && n < capacity_) {
+			T_ELE* tArr = n ? (T_ELE*)malloc(sizeof(T_ELE) * n) : NULL;
 			if (retainContent) {
-				_relocate(tArr, pArr, n);
-			} else {
-				for (int i = 0; i < n; i++) {
-					pArr[i].~T_ELE();     //析构前边的
-					new(&tArr[i])T_ELE(); //构造新前边的
-				}
+				_relocate(tArr, pArr, count < n ? count : n);
 			}
 			free(pArr);
 			pArr = tArr;
 			capacity_ = n;
 		}
+
+		// 3. 补齐新元素的默认构造（保留内容且扩容时构造 count..n，不保留时构造全部 0..n）
+		for (int i = (retainContent && count < n) ? count : (retainContent ? n : 0); i < n; ++i)
+			new(&pArr[i]) T_ELE();
 		count = n;
 	} else {
 		if (retainContent) {
 			_capacity(n);
+			for (int i = count; i < n; ++i)
+				new(&pArr[i]) T_ELE(); //补齐新增成员的默认构造
+			count = n;
 		} else {
 			_destruct();
 			count = capacity_ = n;
