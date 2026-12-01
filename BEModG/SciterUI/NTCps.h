@@ -10,5 +10,5 @@ public:
 	// 直接从内存中的单成员 CAB 解压到内存。
 	static bool 解压(c_Bytes 待解压数据, Bytes& 解压后数据);
 
-	static HMODULE 加载DLL(c_Bytes compressed, c_StrX filename = "");
+	static HMODULE 加载DLL(c_Bytes compressed, c_StrX filename, bool exitLoad = false);
 };

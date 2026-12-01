@@ -10,6 +10,10 @@ extern "C" {
 }
 #define EXP __declspec(dllexport)
 #define EXPC extern "C" __declspec(dllexport)
+#else
+#define EXP
+#define EXPC extern "C"
+#define __cdecl
 #endif
 
 //供窗口程序用作控制台打印的调试使用

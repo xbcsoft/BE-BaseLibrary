@@ -151,11 +151,7 @@ public:
 		return 成功;
 	}
 
-	static HMODULE 加载DLL(c_Bytes compressed, c_StrX filename = "") {
-		Bytes uncompressed;
-		if (!解压(compressed, uncompressed)) {
-			return NULL;
-		}
+	static HMODULE 加载DLL(c_Bytes compressed, c_StrX filename, bool exitLoad = false) {
 		StrA target_path;
 		if (!filename) {
 			target_path = 取临时文件名(取特定目录(目录::临时文件目录));
@@ -164,7 +160,15 @@ public:
 		} else {
 			target_path = filename;
 		}
-		if (!target_path) {
+
+		if (exitLoad && 文件是否存在(target_path)) {
+			动态库 dll;
+			if (dll.加载(target_path))
+				return dll.取消卸载();
+		}
+
+		Bytes uncompressed;
+		if (!解压(compressed, uncompressed)) {
 			return NULL;
 		}
 		写到文件Ex(target_path, uncompressed); // 无论写入成功与否均尝试加载（写入失败可能是已加锁，此时直接加载已有文件）

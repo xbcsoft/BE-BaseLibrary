@@ -2,7 +2,7 @@
 trigger: always_on
 ---
 
-# BECore 核心库0.8 — AI Skills 参考
+# BECore 核心库0.9 — AI Skills 参考
 
 > [!IMPORTANT]
 > **UTF-8 编码约定**：白易框架在编译层面已设定 `/utf-8` 选项，**`StrA` 的字面量编码始终为 UTF-8**。这确保了窄字符串在 Win32 与 Linux 平台间具有统一的编码语义，开发者应始终视 `StrA` 为 UTF-8 字符串进行处理。
@@ -258,9 +258,10 @@ for (auto& node : scores) {
   - **取值**：可直接隐式转换为原类型（如 `T&`），或使用重载的 `operator&()` 获取内部指针。
   - **兜底**：使用 `opt.OR(default_val)` 在值为空时返回默认兜底值。
 
+### 9. 日期时间与跨平台随机数 (Timebe / 日期时间型)
 
-
-
+- **跨平台日期时间**：`Timebe`（中文映射 `日期时间型`，二者可隐式互转）自带时区偏移 `tz_offset`，提供 `be::now()` / `取现行时间()`、`be::parse_time()` / `到时间()`、`be::add_time()` / `增减时间()`、`timestamp()` / `取时间戳()`，支持日期字面量（如 `2026_y/3/11`、`2026_y/3/11/ 12/30/10`）与 `be::print` 自动格式化输出。
+- **跨平台伪随机数**：`be::randomize()` / `置随机数种子()` 与 `be::random(min, max)` / `取随机数(最小值, 最大值)`（基于 SplitMix64，突破 CRT `rand()` 的 32767 上限）。详细用法见 `Timebe.h`、`日期时间型.h` 或完整版文档。
 
 ------
 

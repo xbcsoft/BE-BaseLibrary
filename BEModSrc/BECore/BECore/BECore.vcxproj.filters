@@ -33,10 +33,10 @@
     <ClCompile Include="中文核心扩展\数组操作.cpp">
       <Filter>中文核心扩展</Filter>
     </ClCompile>
-    <ClCompile Include="中文核心扩展\日期时间型.cpp">
-      <Filter>中文核心扩展</Filter>
+    <ClCompile Include="Timebe.cpp">
+      <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="中文核心.hpp">
+    <ClCompile Include="日期时间型.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>
@@ -63,6 +63,9 @@
       <Filter>源文件</Filter>
     </ClInclude>
     <ClInclude Include="bebase.hpp">
+      <Filter>源文件</Filter>
+    </ClInclude>
+    <ClInclude Include="中文核心.hpp">
       <Filter>源文件</Filter>
     </ClInclude>
   </ItemGroup>

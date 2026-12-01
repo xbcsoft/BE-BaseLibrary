@@ -6,6 +6,25 @@ struct _窗口00_JS基础 : 窗口
 	SciterDom dom;
 	void 事件_创建完毕()
 	{
+		//注意：执行JS脚本()中仅能写成表达式，若要给出完整脚本需自行给出匿名函数自调用
+
+
+		// 对比示例（摘自 窗口00_JS基础.cpp）：
+		SciterObj p3;                        // 1. 纯 C++ T_MAP
+		p3.置属性("age", 17);
+		p3.置属性("addr.city", "广州");
+
+		SciterObj p3_copy = p3;              // C++ 内共享引用计数
+		p3_copy.置属性("addr.city", "深圳"); // -> p3.addr.city 同步变成 "深圳"！
+
+		SciterObj p4 = dom.执行JS脚本("({age:18, addr:{city:'上海'}})"); // 2. JS 堆 T_OBJECT
+
+		// JS 函数修改传入对象：
+		// function modify(p) { p.age = 30; p.addr.city = '北京'; }
+		dom.调用JS函数("modify", p3); // p3 跨入 JS 时发生深拷贝 -> C++ 原 p3 仍为 age=17, city="深圳"！
+		dom.调用JS函数("modify", p4); // p4 为真引用句柄 -> C++ 的 p4 同步变成 age=30, city="北京"！
+
+
 		标题_(L"JS基础操作");
 		dom = st.取文档模型();
 		//对象的引用();
@@ -26,7 +45,7 @@ struct _窗口00_JS基础 : 窗口
 		})");
 
 		SciterObj r1, r2;
-		jsObj.方法_("sum", { 10, "20" }, r1);
+		jsObj.方法_("sum", { 10, "20" }, r1); //带"_"的这个是有异常的版本
 		jsObj.方法_("greet", "World", r2);
 		SciterObj r3 = jsObj.方法("getNull");
 

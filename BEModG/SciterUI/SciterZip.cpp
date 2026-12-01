@@ -215,17 +215,21 @@ class EXP SciterZip
 public:
 	~SciterZip() { 关闭(); }
 
-	bool 打开(Bytes& 内存数据)
+	bool 打开(c_Bytes 内存数据, bool 内存可修改 = true)
 	{
 		关闭();
 		if (!内存数据) return false;
 
-		if (内存数据[0] == 0xF5) { //是否被混淆
-			_修复(内存数据);
+		if (内存可修改) {
+			_数据.ref(内存数据.buf, 内存数据.size);
+		} else {
+			_数据 = 内存数据;
+		}
+		if (_数据[0] == 0xF5) { //是否被混淆
+			_修复(_数据);
 		}
 
 		_绑定接口();
-		_数据 = 内存数据;
 		_流.数据 = _数据.buf;
 		_流.大小 = _数据.size;
 		_流.位置 = 0;
@@ -281,8 +285,9 @@ public:
 		return _归档 != nullptr;
 	}
 
-	Bytes 读取成员(c_StrU8 相对路径)
+	Bytes 读取成员(c_StrU8 相对路径, bool 是否从文件读取 = false)
 	{
+		if (是否从文件读取) return 读入文件(相对路径);
 		if (!_归档 || !相对路径 || _首成员(_归档) != 0) return Bytes();
 
 		char 当前名字[MAX_PATH];

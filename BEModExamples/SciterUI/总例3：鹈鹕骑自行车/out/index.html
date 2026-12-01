@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html window-frame="extended">
+<head>
+    <meta charset="UTF-8">
+    <title>SVG 鹈鹕骑自行车动画 · Gemini 4 直驱渲染版 (SciterUI D2D)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        html {
+            background: #ffffff;
+            font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+            font-size: 13px;
+            color: #1e293b;
+        }
+        body {
+            margin: 0;
+            width: *;
+            height: *;
+            overflow: hidden;
+            background: #ffffff;
+            flow: vertical;
+        }
+
+        button {
+            padding: 0;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            font-family: inherit;
+        }
+
+        /* ================= 标题栏 (保留 Sciter 原生 DWM 边框结构) ================= */
+        #titlebar {
+            width: *;
+            height: 34px;
+            flow: horizontal;
+            content-vertical-align: middle;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        #title-icon {
+            margin-left: 12px;
+            width: 18px;
+            height: 18px;
+            flow: horizontal;
+            content-horizontal-align: center;
+            content-vertical-align: middle;
+        }
+        #title-icon svg {
+            width: 16px;
+            height: 16px;
+            display: block;
+        }
+        #titlewin {
+            margin-left: 8px;
+            margin-right: *;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+        }
+        .title-btn {
+            behavior: clickable;
+            width: 42px;
+            height: 100%;
+            flow: horizontal;
+            content-horizontal-align: center;
+            content-vertical-align: middle;
+            background: transparent;
+        }
+        .title-btn:hover {
+            background: rgba(0, 0, 0, 0.06);
+        }
+        .title-btn:active {
+            background: rgba(0, 0, 0, 0.12);
+        }
+        .title-btn.btn-close:hover {
+            background: #e81123;
+        }
+        .title-btn.btn-close:active {
+            background: #f1707a;
+        }
+
+        .title-btn svg {
+            width: 10px;
+            height: 10px;
+            stroke: #64748b;
+            stroke-width: 0.9;
+            fill: none;
+            display: block;
+        }
+        .title-btn:active svg {
+            stroke: #000000;
+        }
+        .title-btn.btn-close:hover svg,
+        .title-btn.btn-close:active svg {
+            stroke: #ffffff;
+        }
+        .title-btn .icon-restore {
+            display: none;
+        }
+        html[window-maximized] .icon-maximize {
+            display: none;
+        }
+        html[window-maximized] .icon-restore {
+            display: block;
+        }
+
+        /* ================= 主内容视口 (Immediate Mode Direct2D 画布) ================= */
+        #contentwin {
+            width: *;
+            height: 1*;
+            flow: vertical;
+            position: relative;
+            background: #f1f5f9;
+        }
+
+        #d2d-stage {
+            width: *;
+            height: 1*;
+            overflow: hidden;
+            background: #bae6fd;
+        }
+
+        /* ================= 底部控制栏 ================= */
+        #toolbar {
+            width: *;
+            height: 46px;
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+            padding: 0 12px;
+            flow: horizontal;
+            content-vertical-align: middle;
+            border-spacing: 6px;
+        }
+        .ctrl-btn {
+            height: 28px;
+            padding: 0 10px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #334155;
+            flow: horizontal;
+            content-horizontal-align: center;
+            content-vertical-align: middle;
+            border-spacing: 5px;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .ctrl-btn:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+        }
+        .ctrl-btn:active {
+            background: #e2e8f0;
+        }
+        .ctrl-btn.active {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #1d4ed8;
+            font-weight: 600;
+        }
+        .ctrl-btn.active:hover {
+            background: #1d4ed8;
+            border-color: #1e40af;
+        }
+        .ctrl-btn svg {
+            width: 14px;
+            height: 14px;
+            display: block;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .speed-group {
+            flow: horizontal;
+            border-spacing: 0;
+        }
+        .speed-group > .ctrl-btn {
+            border-radius: 0;
+            border-right: none;
+            padding: 0 9px;
+        }
+        .speed-group > .ctrl-btn:first-child {
+            border-top-left-radius: 6px;
+            border-bottom-left-radius: 6px;
+        }
+        .speed-group > .ctrl-btn:last-child {
+            border-top-right-radius: 6px;
+            border-bottom-right-radius: 6px;
+            border-right: 1px solid #cbd5e1;
+        }
+        .speed-group > .ctrl-btn.active:last-child {
+            border-right-color: #1d4ed8;
+        }
+
+        .divider {
+            width: 1px;
+            height: 18px;
+            background: #e2e8f0;
+            margin: 0 2px;
+        }
+
+        .status-pill {
+            margin-left: *;
+            height: 26px;
+            padding: 0 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 13px;
+            font-size: 11.5px;
+            color: #475569;
+            flow: horizontal;
+            content-vertical-align: middle;
+            border-spacing: 6px;
+            white-space: nowrap;
+        }
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+        }
+        .status-dot.paused {
+            background: #f59e0b;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 标题栏 -->
+    <div id="titlebar" role="window-caption">
+        <span id="title-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="5.5" cy="17.5" r="3.5"/>
+                <circle cx="18.5" cy="17.5" r="3.5"/>
+                <path d="M 15 6 a 1 1 0 1 0 0 -0.01"/>
+                <path d="M 12 17.5 L 12 13 L 9 10 L 13 8 L 15 11 L 18 11"/>
+            </svg>
+        </span>
+        <span id="titlewin">鹈鹕骑自行车动画 · Direct2D 即时直绘引擎 (SciterUI 60FPS)</span>
+        <button class="title-btn" role="window-minimize" title="最小化">
+            <svg viewBox="0 0 10 10"><line x1="0" y1="5" x2="10" y2="5" /></svg>
+        </button>
+        <button class="title-btn btn-maximize" role="window-maximize" title="最大化">
+            <svg class="icon-maximize" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" /></svg>
+            <svg class="icon-restore" viewBox="0 0 10 10"><rect x="0.5" y="2.5" width="7" height="7" /><path d="M 2.5 0.5 L 9.5 0.5 L 9.5 7.5" /></svg>
+        </button>
+        <button class="title-btn btn-close" role="window-close" title="关闭">
+            <svg viewBox="0 0 10 10"><line x1="0.5" y1="0.5" x2="9.5" y2="9.5" /><line x1="9.5" y1="0.5" x2="0.5" y2="9.5" /></svg>
+        </button>
+    </div>
+
+    <!-- 主展示区 -->
+    <div id="contentwin">
+        <!-- 零 SVG DOM 开销，纯 Direct2D paintContent 硬件直绘舞台 -->
+        <div id="d2d-stage" title="点击车体按响车铃"></div>
+
+        <!-- 底部控制与性能指示栏 -->
+        <div id="toolbar">
+            <button class="ctrl-btn" id="btn-toggle" title="暂停或继续动画">
+                <svg id="icon-pause" viewBox="0 0 16 16">
+                    <rect x="3.5" y="2.5" width="3" height="11" rx="0.8" fill="currentColor" stroke="none"/>
+                    <rect x="9.5" y="2.5" width="3" height="11" rx="0.8" fill="currentColor" stroke="none"/>
+                </svg>
+                <svg id="icon-play" viewBox="0 0 16 16" style="display:none;">
+                    <polygon points="4,2.5 13.5,8 4,13.5" fill="currentColor" stroke="none"/>
+                </svg>
+                <span id="label-toggle">暂停</span>
+            </button>
+
+            <div class="divider"></div>
+
+            <div class="speed-group">
+                <button class="ctrl-btn" id="btn-slow">
+                    <svg viewBox="0 0 16 16">
+                        <circle cx="8" cy="8" r="5.5"/>
+                        <polyline points="8,5 8,8 10.5,9.5"/>
+                    </svg>
+                    <span>慢速</span>
+                </button>
+                <button class="ctrl-btn active" id="btn-normal">
+                    <svg viewBox="0 0 16 16">
+                        <circle cx="4" cy="11.5" r="2.2"/>
+                        <circle cx="12" cy="11.5" r="2.2"/>
+                        <path d="M 4 11.5 L 7 6.5 L 10.5 6.5 L 12 11.5"/>
+                    </svg>
+                    <span>巡航 1.0x</span>
+                </button>
+                <button class="ctrl-btn" id="btn-fast">
+                    <svg viewBox="0 0 16 16">
+                        <polygon points="9,1.5 3.5,9 8,9 7,14.5 12.5,7 8,7" fill="currentColor" stroke="none"/>
+                    </svg>
+                    <span>冲刺 2.2x</span>
+                </button>
+            </div>
+
+            <div class="divider"></div>
+
+            <button class="ctrl-btn" id="btn-theme" title="切换 白天 / 黄昏 / 夜晚 氛围">
+                <svg id="icon-sun" viewBox="0 0 16 16">
+                    <circle cx="8" cy="8" r="3.2"/>
+                    <line x1="8" y1="1.5" x2="8" y2="3.2"/>
+                    <line x1="8" y1="12.8" x2="8" y2="14.5"/>
+                    <line x1="1.5" y1="8" x2="3.2" y2="8"/>
+                    <line x1="12.8" y1="8" x2="14.5" y2="8"/>
+                    <line x1="3.4" y1="3.4" x2="4.6" y2="4.6"/>
+                    <line x1="11.4" y1="11.4" x2="12.6" y2="12.6"/>
+                    <line x1="12.6" y1="3.4" x2="11.4" y2="4.6"/>
+                    <line x1="4.6" y1="11.4" x2="3.4" y2="12.6"/>
+                </svg>
+                <svg id="icon-sunset" viewBox="0 0 16 16" style="display:none;">
+                    <path d="M 2 11.5 L 14 11.5"/>
+                    <path d="M 4.5 11.5 A 3.5 3.5 0 0 1 11.5 11.5"/>
+                    <line x1="8" y1="3.5" x2="8" y2="5.5"/>
+                    <line x1="3.8" y1="5.8" x2="5" y2="7"/>
+                    <line x1="12.2" y1="5.8" x2="11" y2="7"/>
+                </svg>
+                <svg id="icon-moon" viewBox="0 0 16 16" style="display:none;">
+                    <path d="M 12.8 9.8 A 5 5 0 0 1 6.2 3.2 A 5.2 5.2 0 1 0 12.8 9.8 Z"/>
+                </svg>
+                <span id="label-theme">白天模式</span>
+            </button>
+
+            <div class="status-pill">
+                <span class="status-dot" id="status-dot"></span>
+                <span id="status-text">28.4 km/h · 57 RPM · 60 FPS</span>
+            </div>
+        </div>
+    </div>
+
+<script>
+document.on("ready", function() {
+    (function() {
+        const RGB = Graphics.Color.RGB;
+        const Path = Graphics.Path;
+        const Brush = Graphics.Brush;
+
+        const stage = document.getElementById("d2d-stage");
+        const btnToggle = document.getElementById("btn-toggle");
+        const iconPause = document.getElementById("icon-pause");
+        const iconPlay = document.getElementById("icon-play");
+        const labelToggle = document.getElementById("label-toggle");
+        const btnSlow = document.getElementById("btn-slow");
+        const btnNormal = document.getElementById("btn-normal");
+        const btnFast = document.getElementById("btn-fast");
+        const btnTheme = document.getElementById("btn-theme");
+        const iconSun = document.getElementById("icon-sun");
+        const iconSunset = document.getElementById("icon-sunset");
+        const iconMoon = document.getElementById("icon-moon");
+        const labelTheme = document.getElementById("label-theme");
+        const statusDot = document.getElementById("status-dot");
+        const statusText = document.getElementById("status-text");
+
+        // ==================== 1. 预置颜色与渐变画刷 (零帧分配) ====================
+        function makeLinGrad(x1, y1, x2, y2, stops) {
+            const b = Brush.createLinearGradient(x1, y1, x2, y2);
+            for (let i = 0; i < stops.length; i++) {
+                b.addColorStop(stops[i][0], stops[i][1]);
+            }
+            return b;
+        }
+
+        const skyBrushDay = makeLinGrad(0, -40, 0, 356, [
+            [0.0, RGB(125, 211, 252)],
+            [0.55, RGB(186, 230, 253)],
+            [0.88, RGB(224, 242, 254)],
+            [1.0, RGB(236, 253, 245)]
+        ]);
+        const skyBrushSunset = makeLinGrad(0, -40, 0, 356, [
+            [0.0, RGB(49, 46, 129)],
+            [0.42, RGB(157, 23, 77)],
+            [0.76, RGB(249, 115, 22)],
+            [1.0, RGB(253, 224, 71)]
+        ]);
+        const skyBrushNight = makeLinGrad(0, -40, 0, 356, [
+            [0.0, RGB(4, 7, 17)],
+            [0.55, RGB(15, 23, 42)],
+            [1.0, RGB(30, 41, 59)]
+        ]);
+
+        const roadBrushDay = makeLinGrad(0, 355, 0, 520, [
+            [0.0, RGB(71, 85, 105)],
+            [0.25, RGB(51, 65, 85)],
+            [1.0, RGB(30, 41, 59)]
+        ]);
+        const roadBrushNight = makeLinGrad(0, 355, 0, 520, [
+            [0.0, RGB(30, 41, 59)],
+            [0.25, RGB(15, 23, 42)],
+            [1.0, RGB(2, 6, 23)]
+        ]);
+
+        const frameBrush = makeLinGrad(240, 185, 520, 325, [
+            [0.0, RGB(251, 113, 133)],
+            [0.45, RGB(239, 68, 68)],
+            [1.0, RGB(185, 28, 28)]
+        ]);
+        const forkBrush = makeLinGrad(510, 180, 580, 320, [
+            [0.0, RGB(71, 85, 105)],
+            [1.0, RGB(30, 41, 59)]
+        ]);
+        const plumageBrush = makeLinGrad(320, 85, 480, 235, [
+            [0.0, RGB(255, 255, 255)],
+            [0.72, RGB(248, 250, 252)],
+            [1.0, RGB(226, 232, 240)]
+        ]);
+        const wingBrush = makeLinGrad(376, 165, 545, 198, [
+            [0.0, RGB(255, 255, 255)],
+            [0.72, RGB(241, 245, 249)],
+            [1.0, RGB(203, 213, 225)]
+        ]);
+        const beakBrush = makeLinGrad(494, 84, 626, 112, [
+            [0.0, RGB(251, 191, 36)],
+            [0.6, RGB(245, 158, 11)],
+            [1.0, RGB(194, 65, 12)]
+        ]);
+        const pouchBrush = makeLinGrad(505, 100, 610, 157, [
+            [0.0, RGB(254, 240, 138)],
+            [0.48, RGB(251, 146, 60)],
+            [1.0, RGB(220, 38, 38)]
+        ]);
+        const capBrush = makeLinGrad(457, 61, 500, 82, [
+            [0.0, RGB(56, 189, 248)],
+            [0.55, RGB(2, 132, 199)],
+            [1.0, RGB(3, 105, 161)]
+        ]);
+        const scarfBrush = makeLinGrad(336, 155, 422, 168, [
+            [0.0, RGB(239, 68, 68)],
+            [0.5, RGB(249, 115, 22)],
+            [1.0, RGB(245, 158, 11)]
+        ]);
+        const headlightBeamBrush = makeLinGrad(540, 177, 880, 365, [
+            [0.0, RGB(254, 240, 138, 140)],
+            [0.6, RGB(254, 240, 138, 42)],
+            [1.0, RGB(254, 240, 138, 0)]
+        ]);
+        const lampBeamBrush = makeLinGrad(135, 202, 135, 365, [
+            [0.0, RGB(253, 230, 138, 86)],
+            [1.0, RGB(253, 230, 138, 0)]
+        ]);
+
+        // 常用纯色缓存
+        const C = {
+            white: RGB(255, 255, 255),
+            slate50: RGB(248, 250, 252),
+            slate200: RGB(226, 232, 240),
+            slate300: RGB(203, 213, 225),
+            slate400: RGB(148, 163, 184),
+            slate500: RGB(100, 116, 139),
+            slate600: RGB(71, 85, 105),
+            slate700: RGB(51, 65, 85),
+            slate800: RGB(30, 41, 59),
+            slate900: RGB(15, 23, 42),
+            curb: RGB(203, 213, 225),
+            sky500: RGB(14, 165, 233),
+            sky400: RGB(56, 189, 248),
+            sky300: RGB(125, 211, 252),
+            sky700: RGB(3, 105, 161),
+            red500: RGB(239, 68, 68),
+            red600: RGB(220, 38, 38),
+            red900: RGB(127, 29, 29),
+            rose200: RGB(254, 205, 211),
+            rose300: RGB(253, 164, 175),
+            orange400: RGB(251, 146, 60),
+            orange500: RGB(249, 115, 22),
+            orange600: RGB(234, 88, 12),
+            orange700: RGB(194, 65, 12),
+            orange200: RGB(254, 215, 170),
+            amber300: RGB(252, 211, 77),
+            amber500: RGB(245, 158, 11),
+            amber600: RGB(217, 119, 6),
+            amber700: RGB(180, 83, 9),
+            amber800: RGB(146, 64, 14),
+            amber900: RGB(120, 53, 15),
+            yellow100: RGB(254, 249, 195),
+            yellow200: RGB(254, 240, 138),
+            emerald400: RGB(52, 211, 153),
+            emerald500: RGB(16, 185, 129),
+            emerald600: RGB(5, 150, 105),
+            emerald900: RGB(6, 78, 59),
+            shadowMain: RGB(15, 23, 42, 66),
+            shadowWheel: RGB(15, 23, 42, 98),
+            taillightGlow: RGB(239, 68, 68, 120),
+            bellRing: RGB(251, 191, 36)
+        };
+
+        const THEMES = [
+            {
+                name: "白天模式",
+                skyBrush: skyBrushDay,
+                roadBrush: roadBrushDay,
+                grass: C.emerald500,
+                celX: 705, celY: 72,
+                celBody: C.yellow100,
+                celHaloIn: RGB(254, 240, 138, 76),
+                celHaloOut: RGB(254, 240, 138, 40),
+                cloud: RGB(248, 250, 252, 235),
+                mtnFar: RGB(167, 215, 251),
+                mtnRidge: RGB(224, 242, 254),
+                hillMid: RGB(167, 243, 208),
+                windColor: RGB(56, 189, 248, 135),
+                stars: false,
+                craters: false,
+                bikeLights: false,
+                streetLamps: false
+            },
+            {
+                name: "黄昏模式",
+                skyBrush: skyBrushSunset,
+                roadBrush: roadBrushDay,
+                grass: C.emerald600,
+                celX: 680, celY: 198,
+                celBody: RGB(253, 224, 71),
+                celHaloIn: RGB(251, 146, 60, 82),
+                celHaloOut: RGB(249, 115, 22, 46),
+                cloud: RGB(254, 215, 170, 210),
+                mtnFar: RGB(124, 58, 237),
+                mtnRidge: RGB(196, 181, 253),
+                hillMid: RGB(76, 29, 149),
+                windColor: RGB(253, 186, 116, 145),
+                stars: false,
+                craters: false,
+                bikeLights: true,
+                streetLamps: false
+            },
+            {
+                name: "夜晚模式",
+                skyBrush: skyBrushNight,
+                roadBrush: roadBrushNight,
+                grass: C.emerald900,
+                celX: 705, celY: 72,
+                celBody: C.slate50,
+                celHaloIn: RGB(148, 163, 184, 65),
+                celHaloOut: RGB(100, 116, 139, 32),
+                cloud: RGB(51, 65, 85, 185),
+                mtnFar: RGB(30, 41, 59),
+                mtnRidge: RGB(71, 85, 105),
+                hillMid: RGB(15, 23, 42),
+                windColor: RGB(56, 189, 248, 145),
+                stars: true,
+                craters: true,
+                bikeLights: true,
+                streetLamps: true
+            }
+        ];
+
+        // ==================== 2. 预编译 Direct2D Graphics.Path 几何体 ====================
+        function addCircle(p, cx, cy, r) {
+            p.moveTo(cx + r, cy);
+            p.arc(cx, cy, r, 0, Math.PI * 2);
+            p.closePath();
+        }
+        function addEllipse(p, cx, cy, rx, ry) {
+            p.moveTo(cx + rx, cy);
+            p.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+            p.closePath();
+        }
+        function circlePath(cx, cy, r) {
+            const p = new Path();
+            addCircle(p, cx, cy, r);
+            return p;
+        }
+        function ellipsePath(cx, cy, rx, ry) {
+            const p = new Path();
+            addEllipse(p, cx, cy, rx, ry);
+            return p;
+        }
+
+        // 星空合批 Path
+        const pStarsW = new Path();
+        [[115,78,1.2],[195,42,1.5],[250,108,1.1],[385,28,1.2],[445,86,1.3],[520,44,1.7],[590,70,1.1],[645,34,1.4],[765,112,1.3],[22,68,1.3]].forEach(s => {
+            addCircle(pStarsW, s[0], s[1], s[2]);
+        });
+        const pStarsY = new Path("M 315 47 L 316.5 52.5 L 322 54 L 316.5 55.5 L 315 61 L 313.5 55.5 L 308 54 L 313.5 52.5 Z M 520 38 L 521.2 42.8 L 526 44 L 521.2 45.2 L 520 50 L 518.8 45.2 L 514 44 L 518.8 42.8 Z");
+        addCircle(pStarsY, 48, 36, 1.8);
+        addCircle(pStarsY, 840, 48, 1.6);
+
+        const pCircle62 = circlePath(0, 0, 62);
+        const pCircle44 = circlePath(0, 0, 44);
+        const pCircle29 = circlePath(0, 0, 29);
+        const pCraters = new Path();
+        addCircle(pCraters, -10, -7, 5);
+        addCircle(pCraters, 9, 6, 6.5);
+        addCircle(pCraters, -4, 12, 3.5);
+
+        // 视差云朵 (P=1000)
+        const pCloudsTile = new Path("M 100 94 Q 95 76 116 74 Q 130 52 158 58 Q 182 54 192 74 Q 214 76 210 94 Z M 420 122 Q 416 105 438 103 Q 454 80 486 86 Q 514 82 524 103 Q 546 105 542 122 Z M 740 76 Q 736 62 754 60 Q 768 42 794 48 Q 814 46 822 62 Q 838 64 834 76 Z");
+
+        // 远山与雪线 (P=1000)
+        const pMtnTile = new Path("M 0 356 L 120 250 L 240 315 L 390 222 L 540 310 L 680 254 L 820 318 L 960 236 L 1000 356 Z");
+        const pMtnRidge = new Path("M 390 222 L 438 254 L 408 248 L 390 264 L 366 246 Z M 960 236 L 998 262 L 974 260 L 960 272 L 940 256 Z");
+
+        // 丘陵与风车叶片 (P=900)
+        const pHillTile = new Path("M 0 356 Q 160 294 360 332 Q 540 282 740 328 Q 850 306 900 356 Z");
+        const pWindmillBlades = new Path("M 0 0 L -2.5 -26 L 1.5 -26 Z M 0 0 L 23 13 L 21 16 Z M 0 0 L -21 15 L -23 12 Z");
+
+        // 路边行道树、路灯与里程碑 (P=600)
+        const pLampPost = new Path("M 100 348 L 100 212 Q 100 198 114 198 L 134 198");
+        const pLampCone = new Path("M 130 202 L 140 202 L 185 365 L 85 365 Z");
+        const pLampBulb = ellipsePath(135, 201, 5, 2.2);
+        const pTreeDark = circlePath(326, 299, 14);
+        const pTreeMid = circlePath(339, 293, 21);
+        const pTreeLight = circlePath(352, 299, 13);
+
+        // 路面虚线 (P=80)
+        const pRoadDashes = new Path();
+        for (let x = -80; x <= 1600; x += 80) {
+            pRoadDashes.rect(x, 404, 42, 4.5);
+        }
+        const pRoadPebbles = new Path();
+        pRoadPebbles.rect(40, 374, 12, 2);
+        pRoadPebbles.rect(260, 432, 18, 2);
+
+        // 投影
+        const pShadowMain = ellipsePath(410, 381, 205, 9);
+        const pShadowWheels = new Path();
+        addEllipse(pShadowWheels, 240, 379, 34, 4.5);
+        addEllipse(pShadowWheels, 580, 379, 34, 4.5);
+
+        // 车轮 (局部坐标以 (0,0) 为轴心，方便左右轮复用同一个 Spokes/Tire/Rim!)
+        const pTire = circlePath(0, 0, 58);
+        const pRim = circlePath(0, 0, 50.5);
+        const pRimInner = circlePath(0, 0, 47.5);
+        const pDiscRotor = circlePath(0, 0, 16);
+        const pHub = circlePath(0, 0, 5);
+        const pSpokes = new Path(
+            "M 0 -48 L 0 48 M -48 0 L 48 0 M -34 -34 L 34 34 M -34 34 L 34 -34 " +
+            "M -19 -44 L 19 44 M 19 -44 L -19 44 M -44 -19 L 44 19 M -44 19 L 44 -19"
+        );
+        const pRimArcRed = new Path("M 0 -51 A 51 51 0 0 1 44 -26");
+        const pRimArcBlue = new Path("M 0 51 A 51 51 0 0 1 -44 26");
+        const pValve = new Path("M 0 -47 L 0 -40");
+        const pCassetteOut = circlePath(0, 0, 12);
+        const pCassetteIn = circlePath(0, 0, 8);
+
+        // 静态车架几何
+        const pHeadlightBeam = new Path("M 540 174 L 880 315 L 880 415 L 540 180 Z");
+        const pChain = new Path("M 240 309 L 400 302 A 18 18 0 0 1 400 338 L 240 331 A 11 11 0 0 1 240 309 Z");
+        const pFrameTubes = new Path(
+            "M 240 318 L 400 316 L 400 324 L 240 322 Z " +
+            "M 240 320 L 332 223 L 337 227 L 243 322 Z " +
+            "M 395 320 L 330 224 L 339 221 L 405 320 Z " +
+            "M 396 318 L 516 196 L 525 206 L 405 324 Z " +
+            "M 332 220 L 516 182 L 518 190 L 335 227 Z"
+        );
+        const pTopHighlight = new Path("M 342 221 L 508 186");
+        const pForkHead = new Path("M 510 182 L 522 180 L 529 206 L 517 208 Z M 518 206 L 527 204 L 583 320 L 577 321 Z");
+        const pSaddle = new Path("M 294 198 Q 324 190 359 197 Q 348 206 318 204 Q 298 204 294 198 Z");
+        const pSaddleStitch = new Path("M 300 197 Q 325 193 352 197");
+        const pDropBar = new Path("M 536 160 C 556 160 566 170 562 184 C 559 194 545 198 532 196");
+        const pHood = new Path("M 544 161 L 557 161 L 555 171 L 543 166 Z");
+        const pBell = new Path("M 521 161 A 5 5 0 0 1 531 161 Z");
+        const pBrakeCable = new Path("M 548 168 Q 528 190 518 192");
+        const pBottleCage = new Path("M -9 6 L -9 28 L 9 28");
+        const pChainringOuter = circlePath(0, 0, 18);
+        const pChainringInner = circlePath(0, 0, 13);
+        const pChainringCross = new Path("M 0 -16 L 0 16 M -16 0 L 16 0");
+        const pChainringHub = circlePath(0, 0, 6);
+
+        // 曲柄、踏板、腿部刚体、蹼足
+        const pBackCrank = new Path("M -4 -4 L 28 -2.5 L 28 2.5 L -4 4 Z");
+        const pFrontCrank = new Path("M -5 -5 L 29 -2.5 L 29 2.5 L -5 5 Z");
+        const pBackThigh = new Path("M 0 -7 L 74 -3.2 A 3.2 3.2 0 0 1 74 3.2 L 0 7 A 7 7 0 0 1 0 -7 Z");
+        const pBackShin = new Path("M 0 -3.2 L 78 -2.2 A 2.2 2.2 0 0 1 78 2.2 L 0 3.2 A 3.2 3.2 0 0 1 0 -3.2 Z");
+        const pFrontThigh = new Path("M 0 -7.5 L 74 -3.6 A 3.6 3.6 0 0 1 74 3.6 L 0 7.5 A 7.5 7.5 0 0 1 0 -7.5 Z");
+        const pFrontShin = new Path("M 0 -3.5 L 78 -2.4 A 2.4 2.4 0 0 1 78 2.4 L 0 3.5 A 3.5 3.5 0 0 1 0 -3.5 Z");
+        const pKneeCap = circlePath(0, 0, 4.5);
+        const pBackFoot = new Path("M -5 0 L 12 2 L 10 5 L -6 4 Z");
+        const pFrontFoot = new Path("M -5 -2 Q 4 -3 13 1 L 12 4 L -7 4 Z");
+
+        // 鹈鹕主体局部 (相对于 body 原点，其中尾羽以 (300,194) 为枢轴，头以 (478,88) 为枢轴)
+        const pTail1 = new Path("M -44 -8 Q -18 -4 8 0 Q -20 -18 -44 -8 Z");
+        const pTail2 = new Path("M -50 1 Q -22 3 8 5 Q -26 -6 -50 1 Z");
+        const pTail3 = new Path("M -38 9 Q -14 8 10 8 Q -18 3 -38 9 Z");
+        const pTorso = new Path("M 296 196 C 296 150 366 134 424 160 C 448 172 456 198 438 222 C 412 246 330 246 296 196 Z");
+        const pBellyShadow = new Path("M 310 205 C 340 238 408 238 436 212 C 414 230 344 232 310 205 Z");
+        const pChestFeathers = new Path("M 334 188 Q 354 202 374 196 M 358 202 Q 382 214 405 206");
+        const pNeck = new Path("M 410 166 C 425 138 438 106 460 90 C 478 76 496 90 484 112 C 470 136 444 158 434 178 Z");
+        const pNeckLine = new Path("M 432 136 Q 442 122 452 108");
+        const pScarfBack = new Path("M 0 -2 Q -36 -14 -74 -6 Q -42 5 -2 4 Z");
+        const pScarfFront = new Path("M 0 -3 Q -44 -5 -86 5 Q -48 13 0 3 Z");
+        const pScarfCollar = new Path("M 418 152 Q 434 159 448 155 Q 445 166 432 167 Q 416 167 418 152 Z");
+
+        // 头部局部 (以 478, 88 为原点)
+        const pHead = circlePath(0, 0, 22);
+        const pCap = new Path("M -21 -6 C -18 -26 14 -27 22 -7 Z");
+        const pCapStripe = new Path("M -2 -21 L 2 -7");
+        const pCapVisor = new Path("M -21 -6 Q -40 -4 -49 3 Q -31 2 -19 -4 Z");
+        const pGoggleGlass = new Path("M 3 -16 L 19 -16 L 19 -10 L 3 -10 Z");
+        const pBeak = new Path("M 16 -4 L 141 14 Q 150 17 147 22 Q 141 27 129 24 L 17 12 Z");
+        const pBeakHi = new Path("M 26 2 L 128 17");
+        const pBeakTip = new Path("M 140 15 Q 151 21 145 28 Q 139 27 137 19 Z");
+        const pPouch = new Path("M -1 -1 C 2 24 22 55 60 56 C 97 57 112 32 124 8 Z");
+        const pPouchHi = new Path("M 9 7 C 16 33 38 49 64 50");
+        const pPouchRibs = new Path("M 26 7 Q 44 37 76 45 M 48 8 Q 66 33 92 36");
+        const pEyeIris = circlePath(7, -5, 5.2);
+        const pEyePupil = circlePath(8, -5, 3.2);
+        const pEyeSpark1 = circlePath(9.2, -6.4, 1.2);
+        const pEyeSpark2 = circlePath(6.8, -3.6, 0.6);
+        const pEyelid = new Path("M 1.5 -5 Q 7 -1 12.5 -5");
+        const pBlush = ellipsePath(13, 5, 4.2, 2.4);
+
+        // 翅膀局部 (以 378, 176 为原点)
+        const pWing = new Path("M -2 -4 Q 74 8 172 -13 Q 108 12 30 22 Q -8 17 -2 -4 Z");
+        const pWingFeather = new Path("M 28 8 Q 78 13 136 -2");
+
+        // ==================== 3. 动力学状态与计算 ====================
+        let isRunning = true;
+        let speedMult = 1.0;
+        let currentLean = 0.02;
+        let themeIndex = 0;
+
+        let crankAngle = 0;
+        let wheelAngle = 0;
+        let roadOffset = 0;
+        let pebbleOffset = 0;
+        let roadsideOffset = 0;
+        let hillOffset = 0;
+        let mountainOffset = 0;
+        let cloudOffset = 0;
+        let windmillAngle = 0;
+        let windOffset = 0;
+        let elapsedSec = 0;
+        let bellPulse = 0;
+
+        const crankCx = 400, crankCy = 320, crankR = 28, wheelR = 58;
+        const leanPivotX = 338, leanPivotY = 200;
+        const backHipBaseX = 336, backHipBaseY = 206;
+        const frontHipBaseX = 346, frontHipBaseY = 208;
+        const thighLen = 74, shinLen = 78;
+        const BASE_CADENCE = 6.0;
+        const BASE_ROAD_SPEED = 410;
+
+        let lastTime = 0;
+        let frameCount = 0;
+        let fpsSampleTime = Date.now();
+        let measuredFps = 60;
+        let lastStatusStr = "";
+
+        function updateStatusPill() {
+            if (!statusText) return;
+            const nextStr = isRunning
+                ? ((28.4 * speedMult).toFixed(1) + " km/h · " + Math.round(57 * speedMult) + " RPM · " + measuredFps + " FPS")
+                : ("已暂停 · 0.0 km/h · " + measuredFps + " FPS");
+            if (nextStr !== lastStatusStr) {
+                lastStatusStr = nextStr;
+                statusText.textContent = nextStr;
+            }
+        }
+
+        function solveKnee(hx, hy, tx, ty) {
+            let dx = tx - hx;
+            let dy = ty - hy;
+            let d = Math.sqrt(dx * dx + dy * dy);
+            if (d > thighLen + shinLen - 0.5) d = thighLen + shinLen - 0.5;
+            if (d < Math.abs(thighLen - shinLen) + 0.5) d = Math.abs(thighLen - shinLen) + 0.5;
+            const alpha = Math.atan2(dy, dx);
+            let cosB = (thighLen * thighLen + d * d - shinLen * shinLen) / (2 * thighLen * d);
+            if (cosB > 1) cosB = 1;
+            if (cosB < -1) cosB = -1;
+            const ang = alpha - Math.acos(cosB);
+            return {
+                x: hx + thighLen * Math.cos(ang),
+                y: hy + thighLen * Math.sin(ang),
+                thighRad: ang
+            };
+        }
+
+        function transformBodyPt(px, py, bob, leanRad) {
+            const cosA = Math.cos(leanRad);
+            const sinA = Math.sin(leanRad);
+            const rx = px - leanPivotX;
+            const ry = py - leanPivotY;
+            return {
+                x: leanPivotX + rx * cosA - ry * sinA,
+                y: leanPivotY + rx * sinA + ry * cosA + bob
+            };
+        }
+
+        // 抽离车轮绘制，复用前后轮
+        function drawWheel(gfx, cx, cy, rotRad, isRear) {
+            gfx.save();
+            gfx.translate(cx, cy);
+
+            // 轮胎与碳纤维轮框
+            gfx.strokeStyle = C.slate900;
+            gfx.lineWidth = 10;
+            gfx.stroke(pTire);
+            gfx.strokeStyle = C.slate800;
+            gfx.lineWidth = 3.5;
+            gfx.stroke(pTire);
+            gfx.strokeStyle = C.slate700;
+            gfx.lineWidth = 5;
+            gfx.stroke(pRim);
+            gfx.strokeStyle = C.slate400;
+            gfx.lineWidth = 1.5;
+            gfx.stroke(pRimInner);
+
+            // 旋转辐条、胎壁彩色高光与气门嘴
+            gfx.save();
+            gfx.rotate(rotRad);
+            gfx.strokeStyle = C.slate400;
+            gfx.lineWidth = 1.3;
+            gfx.stroke(pSpokes);
+
+            gfx.lineCap = "round";
+            gfx.strokeStyle = C.red500;
+            gfx.lineWidth = 2.5;
+            gfx.stroke(pRimArcRed);
+            gfx.strokeStyle = C.sky400;
+            gfx.stroke(pRimArcBlue);
+            gfx.strokeStyle = C.amber500;
+            gfx.stroke(pValve);
+
+            if (isRear) {
+                gfx.fillStyle = C.slate600;
+                gfx.fill(pCassetteOut);
+                gfx.strokeStyle = C.slate800;
+                gfx.lineWidth = 1.5;
+                gfx.stroke(pCassetteOut);
+                gfx.fillStyle = C.slate400;
+                gfx.fill(pCassetteIn);
+                gfx.strokeStyle = C.slate700;
+                gfx.lineWidth = 1;
+                gfx.stroke(pCassetteIn);
+            }
+            gfx.restore();
+
+            // 静态碟刹与花鼓
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.4;
+            gfx.stroke(pDiscRotor);
+            gfx.fillStyle = C.slate800;
+            gfx.fill(pHub);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.4;
+            gfx.stroke(pHub);
+
+            gfx.restore();
+        }
+
+        // ==================== 4. Direct2D 即时渲染核心 ====================
+        stage.paintContent = function(gfx) {
+            const dim = this.state.box("dimension", "inner");
+            const cw = dim[0], ch = dim[1];
+            if (cw <= 0 || ch <= 0) return;
+
+            const now = Date.now();
+            if (!lastTime) lastTime = now;
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            if (isRunning) {
+                elapsedSec += dt;
+                crankAngle += BASE_CADENCE * dt * speedMult;
+                const roadV = BASE_ROAD_SPEED * speedMult;
+                wheelAngle += (roadV * dt) / wheelR;
+
+                const targetLean = speedMult > 1.5 ? 0.09 : (speedMult < 0.8 ? -0.018 : 0.02);
+                currentLean += (targetLean - currentLean) * Math.min(1, dt * 6);
+
+                roadOffset = (roadOffset + roadV * dt) % 80;
+                pebbleOffset = (pebbleOffset + roadV * dt) % 400;
+                roadsideOffset = (roadsideOffset + roadV * 0.85 * dt) % 600;
+                hillOffset = (hillOffset + roadV * 0.22 * dt) % 900;
+                mountainOffset = (mountainOffset + roadV * 0.08 * dt) % 1000;
+                cloudOffset = (cloudOffset + (16 + 18 * speedMult) * dt) % 1000;
+                windmillAngle = (windmillAngle + (0.65 + 0.42 * speedMult) * dt) % (Math.PI * 2);
+                windOffset = (windOffset + (340 + 260 * speedMult) * dt) % 320;
+
+                if (bellPulse > 0) {
+                    bellPulse = Math.max(0, bellPulse - dt * 2.2);
+                }
+            }
+
+            frameCount++;
+            if (now - fpsSampleTime >= 400) {
+                measuredFps = Math.round((frameCount * 1000) / (now - fpsSampleTime));
+                frameCount = 0;
+                fpsSampleTime = now;
+                updateStatusPill();
+            }
+
+            const theme = THEMES[themeIndex];
+            const scale = Math.min(cw / 800, ch / 450);
+            const ox = (cw - 800 * scale) * 0.5;
+            const oy = (ch - 450 * scale) * 0.5;
+            const visL = -ox / scale;
+            const visR = (cw - ox) / scale;
+            const visT = -oy / scale;
+            const visB = (ch - oy) / scale;
+            const visW = visR - visL;
+
+            gfx.pushLayer("content-box");
+            gfx.save();
+            try {
+            gfx.translate(ox, oy);
+            gfx.scale(scale, scale);
+
+            // 1. 天空与星空
+            gfx.fillStyle = theme.skyBrush;
+            gfx.fillRect(visL, visT, visW, 356 - visT);
+
+            if (theme.stars) {
+                gfx.fillStyle = C.white;
+                gfx.fill(pStarsW);
+                gfx.fillStyle = C.yellow200;
+                gfx.fill(pStarsY);
+            }
+
+            // 2. 太阳 / 月亮
+            gfx.save();
+            gfx.translate(theme.celX, theme.celY);
+            gfx.fillStyle = theme.celHaloOut;
+            gfx.fill(pCircle62);
+            gfx.fillStyle = theme.celHaloIn;
+            gfx.fill(pCircle44);
+            gfx.fillStyle = theme.celBody;
+            gfx.fill(pCircle29);
+            if (theme.craters) {
+                gfx.fillStyle = C.slate300;
+                gfx.fill(pCraters);
+            }
+            gfx.restore();
+
+            // 3. 视差云朵 (只绘制可见瓦片)
+            gfx.fillStyle = theme.cloud;
+            for (let tx = -1000; tx <= 1000; tx += 1000) {
+                const x = tx - cloudOffset;
+                if (x + 1000 >= visL && x <= visR) {
+                    gfx.save();
+                    gfx.translate(x, 0);
+                    gfx.fill(pCloudsTile);
+                    gfx.restore();
+                }
+            }
+
+            // 4. 远山视差
+            for (let tx = -1000; tx <= 1000; tx += 1000) {
+                const x = tx - mountainOffset;
+                if (x + 1000 >= visL && x <= visR) {
+                    gfx.save();
+                    gfx.translate(x, 0);
+                    gfx.fillStyle = theme.mtnFar;
+                    gfx.fill(pMtnTile);
+                    gfx.fillStyle = theme.mtnRidge;
+                    gfx.fill(pMtnRidge);
+                    gfx.restore();
+                }
+            }
+
+            // 5. 中景丘陵与风车
+            for (let tx = -900; tx <= 900; tx += 900) {
+                const x = tx - hillOffset;
+                if (x + 900 >= visL && x <= visR) {
+                    gfx.save();
+                    gfx.translate(x, 0);
+                    gfx.fillStyle = theme.hillMid;
+                    gfx.fill(pHillTile);
+                    // 风车塔架与旋转叶片
+                    gfx.strokeStyle = C.slate50;
+                    gfx.lineWidth = 2.5;
+                    gfx.lineCap = "round";
+                    gfx.beginPath();
+                    gfx.moveTo(220, 302);
+                    gfx.lineTo(220, 250);
+                    gfx.stroke();
+                    gfx.translate(220, 250);
+                    gfx.rotate(windmillAngle);
+                    gfx.fillStyle = C.white;
+                    gfx.fill(pWindmillBlades);
+                    gfx.restore();
+                }
+            }
+
+            // 6. 路边行道树、路灯与里程碑
+            for (let tx = -600; tx <= 1200; tx += 600) {
+                const x = tx - roadsideOffset;
+                if (x + 600 >= visL && x <= visR) {
+                    gfx.save();
+                    gfx.translate(x, 0);
+                    // 路灯柱
+                    gfx.strokeStyle = C.slate500;
+                    gfx.lineWidth = 3.2;
+                    gfx.lineCap = "round";
+                    gfx.stroke(pLampPost);
+                    gfx.fillStyle = C.slate700;
+                    gfx.fillRect(128, 195, 14, 5);
+                    gfx.fillStyle = C.yellow200;
+                    gfx.fill(pLampBulb);
+                    if (theme.streetLamps) {
+                        gfx.fillStyle = lampBeamBrush;
+                        gfx.fill(pLampCone);
+                    }
+                    // 乔木
+                    gfx.fillStyle = C.amber900;
+                    gfx.fillRect(336, 306, 6.5, 42);
+                    gfx.fillStyle = C.emerald600;
+                    gfx.fill(pTreeDark);
+                    gfx.fillStyle = C.emerald500;
+                    gfx.fill(pTreeMid);
+                    gfx.fillStyle = C.emerald400;
+                    gfx.fill(pTreeLight);
+                    // 里程碑
+                    gfx.fillStyle = C.slate50;
+                    gfx.fillRect(492, 330, 6, 18);
+                    gfx.strokeStyle = C.slate400;
+                    gfx.lineWidth = 1;
+                    gfx.strokeRect(492, 330, 6, 18);
+                    gfx.fillStyle = C.red500;
+                    gfx.fillRect(492, 333, 6, 4);
+                    gfx.restore();
+                }
+            }
+
+            // 7. 草地、路沿、沥青路面与动态标线
+            gfx.fillStyle = theme.grass;
+            gfx.fillRect(visL, 346, visW, 7);
+            gfx.fillStyle = C.curb;
+            gfx.fillRect(visL, 351, visW, 4);
+            gfx.fillStyle = theme.roadBrush;
+            gfx.fillRect(visL, 355, visW, visB - 355);
+
+            gfx.strokeStyle = C.slate500;
+            gfx.lineWidth = 1.5;
+            gfx.beginPath();
+            gfx.moveTo(visL, 360);
+            gfx.lineTo(visR, 360);
+            gfx.stroke();
+
+            gfx.save();
+            gfx.translate(-roadOffset, 0);
+            gfx.fillStyle = C.slate50;
+            gfx.fill(pRoadDashes);
+            gfx.restore();
+
+            gfx.fillStyle = C.slate600;
+            for (let tx = -400; tx <= 1200; tx += 400) {
+                const x = tx - pebbleOffset;
+                if (x + 400 >= visL && x <= visR) {
+                    gfx.save();
+                    gfx.translate(x, 0);
+                    gfx.fill(pRoadPebbles);
+                    gfx.restore();
+                }
+            }
+
+            // 地面接触投影
+            gfx.fillStyle = C.shadowMain;
+            gfx.fill(pShadowMain);
+            gfx.fillStyle = C.shadowWheel;
+            gfx.fill(pShadowWheels);
+
+            // 8. 空气速度流线
+            gfx.fillStyle = theme.windColor;
+            gfx.fillRect(760 - windOffset, 117, 76, 2.4);
+            gfx.fillRect(740 - ((windOffset + 100) % 320), 203, 94, 2.8);
+            gfx.fillRect(750 - ((windOffset + 200) % 320), 289, 68, 2.4);
+
+            // 9. 夜间车头远光束
+            if (theme.bikeLights) {
+                gfx.fillStyle = headlightBeamBrush;
+                gfx.fill(pHeadlightBeam);
+            }
+
+            // 10. 前后车轮
+            drawWheel(gfx, 240, 320, wheelAngle, true);
+            drawWheel(gfx, 580, 320, wheelAngle, false);
+
+            // 11. 动力与躯干参数解算
+            const bob = Math.sin(crankAngle * 2) * (2.6 + speedMult * 0.4);
+            const fx = crankCx + crankR * Math.cos(crankAngle);
+            const fy = crankCy + crankR * Math.sin(crankAngle);
+            const fTilt = Math.sin(crankAngle) * 0.12;
+            const bx = crankCx + crankR * Math.cos(crankAngle + Math.PI);
+            const by = crankCy + crankR * Math.sin(crankAngle + Math.PI);
+            const bTilt = Math.sin(crankAngle + Math.PI) * 0.12;
+
+            // 后侧左曲柄、左腿与左踏板
+            gfx.save();
+            gfx.translate(crankCx, crankCy);
+            gfx.rotate(crankAngle + Math.PI);
+            gfx.fillStyle = C.slate600;
+            gfx.fill(pBackCrank);
+            gfx.strokeStyle = C.slate700;
+            gfx.lineWidth = 1;
+            gfx.stroke(pBackCrank);
+            gfx.restore();
+
+            const bHip = transformBodyPt(backHipBaseX, backHipBaseY, bob, currentLean);
+            const bAnkleX = bx - 2, bAnkleY = by - 5;
+            const bKnee = solveKnee(bHip.x, bHip.y, bAnkleX, bAnkleY);
+            const bShinRad = Math.atan2(bAnkleY - bKnee.y, bAnkleX - bKnee.x);
+
+            gfx.save();
+            gfx.translate(bHip.x, bHip.y);
+            gfx.rotate(bKnee.thighRad);
+            gfx.fillStyle = C.slate200;
+            gfx.fill(pBackThigh);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1;
+            gfx.stroke(pBackThigh);
+            gfx.restore();
+
+            gfx.save();
+            gfx.translate(bKnee.x, bKnee.y);
+            gfx.rotate(bShinRad);
+            gfx.fillStyle = C.orange600;
+            gfx.fill(pBackShin);
+            gfx.restore();
+
+            gfx.save();
+            gfx.translate(bx, by - 4);
+            gfx.rotate(bTilt);
+            gfx.fillStyle = C.orange700;
+            gfx.fill(pBackFoot);
+            gfx.restore();
+
+            gfx.save();
+            gfx.translate(bx, by);
+            gfx.rotate(bTilt);
+            gfx.fillStyle = C.slate700;
+            gfx.fillRect(-10, -3, 20, 6);
+            gfx.fillStyle = C.amber500;
+            gfx.fillRect(-6, -1, 12, 2);
+            gfx.restore();
+
+            // 12. 自行车车架
+            gfx.save();
+            gfx.strokeStyle = C.slate700;
+            gfx.lineWidth = 3.5;
+            gfx.stroke(pChain);
+            if (typeof gfx.setLineDash === "function") gfx.setLineDash([4, 3]);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.8;
+            gfx.stroke(pChain);
+            if (typeof gfx.setLineDash === "function") gfx.setLineDash([]);
+            gfx.restore();
+
+            // 水壶
+            gfx.save();
+            gfx.translate(432, 240);
+            gfx.rotate(-0.733);
+            gfx.fillStyle = C.sky400;
+            gfx.fillRect(-8, 0, 16, 32);
+            gfx.strokeStyle = C.sky700;
+            gfx.lineWidth = 1.4;
+            gfx.strokeRect(-8, 0, 16, 32);
+            gfx.fillStyle = C.slate50;
+            gfx.fillRect(-8, 10, 16, 7);
+            gfx.fillStyle = C.slate800;
+            gfx.fillRect(-5, -5, 10, 5);
+            gfx.fillStyle = C.slate400;
+            gfx.fillRect(-2, -8, 4, 3);
+            gfx.strokeStyle = C.slate700;
+            gfx.lineWidth = 2;
+            gfx.lineCap = "round";
+            gfx.stroke(pBottleCage);
+            gfx.restore();
+
+            // 红渐变车架管材
+            gfx.fillStyle = frameBrush;
+            gfx.fill(pFrameTubes);
+            gfx.strokeStyle = C.rose200;
+            gfx.lineWidth = 1.5;
+            gfx.lineCap = "round";
+            gfx.stroke(pTopHighlight);
+
+            // 头管与前叉
+            gfx.fillStyle = forkBrush;
+            gfx.fill(pForkHead);
+            gfx.fillStyle = C.slate800;
+            gfx.fillRect(242, 302, 10, 8);
+            gfx.fillRect(562, 298, 10, 8);
+
+            // 坐垫杆与鞍座
+            gfx.strokeStyle = C.slate700;
+            gfx.lineWidth = 5.5;
+            gfx.lineCap = "round";
+            gfx.beginPath();
+            gfx.moveTo(334, 223);
+            gfx.lineTo(321, 198);
+            gfx.stroke();
+            gfx.fillStyle = C.slate800;
+            gfx.fill(pSaddle);
+            gfx.strokeStyle = C.slate900;
+            gfx.lineWidth = 1.5;
+            gfx.stroke(pSaddle);
+            gfx.strokeStyle = C.slate500;
+            gfx.lineWidth = 1.2;
+            gfx.stroke(pSaddleStitch);
+
+            // 尾灯
+            if (theme.bikeLights) {
+                gfx.fillStyle = C.taillightGlow;
+                gfx.fillRect(286, 196, 18, 17);
+            }
+            gfx.fillStyle = C.red500;
+            gfx.fillRect(296, 202, 7, 5);
+            gfx.strokeStyle = C.red900;
+            gfx.lineWidth = 1;
+            gfx.strokeRect(296, 202, 7, 5);
+
+            // 把立、公路弯把、手变、铃铛与车灯
+            gfx.lineCap = "round";
+            gfx.strokeStyle = C.slate500;
+            gfx.lineWidth = 5;
+            gfx.beginPath();
+            gfx.moveTo(515, 183);
+            gfx.lineTo(510, 164);
+            gfx.stroke();
+            gfx.strokeStyle = C.slate700;
+            gfx.beginPath();
+            gfx.moveTo(510, 164);
+            gfx.lineTo(536, 160);
+            gfx.stroke();
+            gfx.strokeStyle = C.slate800;
+            gfx.lineWidth = 5.5;
+            gfx.stroke(pDropBar);
+
+            gfx.fillStyle = C.slate600;
+            gfx.fill(pHood);
+            gfx.strokeStyle = C.slate900;
+            gfx.lineWidth = 1;
+            gfx.stroke(pHood);
+
+            gfx.fillStyle = C.amber500;
+            gfx.fill(pBell);
+            gfx.strokeStyle = C.amber700;
+            gfx.stroke(pBell);
+
+            gfx.fillStyle = C.slate800;
+            gfx.fillRect(530, 170, 11, 7);
+            gfx.fillStyle = C.yellow200;
+            gfx.beginPath();
+            gfx.arc(541, 173.5, 3, 0, Math.PI * 2);
+            gfx.fill();
+
+            gfx.strokeStyle = C.slate700;
+            gfx.lineWidth = 1.2;
+            gfx.stroke(pBrakeCable);
+
+            // 旋转前牙盘
+            gfx.save();
+            gfx.translate(crankCx, crankCy);
+            gfx.rotate(crankAngle);
+            gfx.fillStyle = C.slate800;
+            gfx.fill(pChainringOuter);
+            gfx.strokeStyle = C.slate500;
+            gfx.lineWidth = 2;
+            gfx.stroke(pChainringOuter);
+            gfx.strokeStyle = C.slate400;
+            gfx.lineWidth = 1.5;
+            gfx.stroke(pChainringInner);
+            gfx.strokeStyle = C.slate500;
+            gfx.lineWidth = 3;
+            gfx.stroke(pChainringCross);
+            gfx.fillStyle = C.slate400;
+            gfx.fill(pChainringHub);
+            gfx.strokeStyle = C.slate900;
+            gfx.lineWidth = 1.5;
+            gfx.stroke(pChainringHub);
+            gfx.restore();
+
+            // 13. 鹈鹕主角
+            gfx.save();
+            gfx.translate(0, bob);
+            gfx.translate(leanPivotX, leanPivotY);
+            gfx.rotate(currentLean);
+            gfx.translate(-leanPivotX, -leanPivotY);
+
+            // 尾羽
+            gfx.save();
+            gfx.translate(300, 194);
+            gfx.rotate(Math.sin(elapsedSec * (5 + speedMult * 4)) * (0.045 + speedMult * 0.025));
+            gfx.fillStyle = C.slate200;
+            gfx.fill(pTail1);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.2;
+            gfx.stroke(pTail1);
+            gfx.fillStyle = C.slate300;
+            gfx.fill(pTail2);
+            gfx.fillStyle = C.slate400;
+            gfx.fill(pTail3);
+            gfx.restore();
+
+            // 躯干与羽毛质感
+            gfx.fillStyle = plumageBrush;
+            gfx.fill(pTorso);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.8;
+            gfx.stroke(pTorso);
+            gfx.fillStyle = C.slate200;
+            gfx.fill(pBellyShadow);
+            gfx.strokeStyle = C.slate200;
+            gfx.lineWidth = 1.8;
+            gfx.lineCap = "round";
+            gfx.stroke(pChestFeathers);
+
+            // 颈部
+            gfx.fillStyle = plumageBrush;
+            gfx.fill(pNeck);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.8;
+            gfx.stroke(pNeck);
+            gfx.strokeStyle = C.slate200;
+            gfx.lineWidth = 1.5;
+            gfx.stroke(pNeckLine);
+
+            // 飘扬运动围巾
+            const scarfAmp = 0.07 + speedMult * 0.075;
+            gfx.save();
+            gfx.translate(420, 158);
+            gfx.rotate(Math.sin(elapsedSec * (8 + speedMult * 5)) * scarfAmp);
+            gfx.fillStyle = C.red600;
+            gfx.fill(pScarfBack);
+            gfx.restore();
+
+            gfx.save();
+            gfx.translate(422, 161);
+            gfx.rotate(Math.cos(elapsedSec * (9 + speedMult * 5.5)) * scarfAmp * 1.1);
+            gfx.fillStyle = scarfBrush;
+            gfx.fill(pScarfFront);
+            gfx.restore();
+
+            gfx.fillStyle = C.orange500;
+            gfx.fill(pScarfCollar);
+            gfx.strokeStyle = C.orange700;
+            gfx.lineWidth = 1.2;
+            gfx.stroke(pScarfCollar);
+
+            // 头部 (微稳定逆向倾斜 + 眨眼 + 喉囊弹性)
+            gfx.save();
+            gfx.translate(478, 88);
+            gfx.rotate(-currentLean * 0.65 + Math.sin(crankAngle * 2 - 0.5) * 0.035);
+
+            gfx.fillStyle = plumageBrush;
+            gfx.fill(pHead);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.8;
+            gfx.stroke(pHead);
+
+            // 骑行小帽 & 反光护目镜
+            gfx.fillStyle = capBrush;
+            gfx.fill(pCap);
+            gfx.strokeStyle = C.white;
+            gfx.lineWidth = 2.8;
+            gfx.lineCap = "round";
+            gfx.stroke(pCapStripe);
+            gfx.fillStyle = C.sky700;
+            gfx.fill(pCapVisor);
+
+            gfx.fillStyle = C.slate900;
+            gfx.fill(pGoggleGlass);
+            gfx.strokeStyle = C.sky400;
+            gfx.lineWidth = 1.2;
+            gfx.stroke(pGoggleGlass);
+            gfx.strokeStyle = C.sky300;
+            gfx.lineWidth = 1.1;
+            gfx.beginPath();
+            gfx.moveTo(6, -14);
+            gfx.lineTo(15, -11.5);
+            gfx.stroke();
+
+            // 上喙 (相对于 head 中心 478,88)
+            gfx.fillStyle = beakBrush;
+            gfx.fill(pBeak);
+            gfx.strokeStyle = C.amber700;
+            gfx.lineWidth = 1.5;
+            gfx.stroke(pBeak);
+            gfx.strokeStyle = RGB(254, 243, 199);
+            gfx.lineWidth = 1.4;
+            gfx.stroke(pBeakHi);
+            gfx.fillStyle = C.amber800;
+            gfx.beginPath();
+            gfx.ellipse(34, 3, 3, 1.2, 0, 0, Math.PI * 2);
+            gfx.fill();
+            gfx.fillStyle = C.amber700;
+            gfx.fill(pBeakTip);
+
+            // 大喉囊
+            gfx.save();
+            gfx.translate(18, 13);
+            gfx.rotate(Math.sin(crankAngle * 2 - 1.1) * (0.02 + speedMult * 0.014));
+            gfx.fillStyle = pouchBrush;
+            gfx.fill(pPouch);
+            gfx.strokeStyle = C.orange600;
+            gfx.lineWidth = 1.6;
+            gfx.stroke(pPouch);
+            gfx.strokeStyle = C.yellow200;
+            gfx.lineWidth = 1.8;
+            gfx.stroke(pPouchHi);
+            gfx.strokeStyle = C.orange600;
+            gfx.lineWidth = 1.2;
+            gfx.stroke(pPouchRibs);
+            gfx.restore();
+
+            // 眼睛与眨眼
+            gfx.fillStyle = C.yellow200;
+            gfx.fill(pEyeIris);
+            gfx.strokeStyle = RGB(202, 138, 4);
+            gfx.lineWidth = 1;
+            gfx.stroke(pEyeIris);
+            gfx.fillStyle = C.slate900;
+            gfx.fill(pEyePupil);
+            gfx.fillStyle = C.white;
+            gfx.fill(pEyeSpark1);
+            gfx.fill(pEyeSpark2);
+            if ((elapsedSec % 3.6) > 3.46) {
+                gfx.strokeStyle = C.slate600;
+                gfx.lineWidth = 2;
+                gfx.stroke(pEyelid);
+            }
+            gfx.fillStyle = C.rose300;
+            gfx.fill(pBlush);
+            gfx.restore();
+
+            // 翅膀
+            gfx.save();
+            gfx.translate(378, 176);
+            gfx.rotate((-bob * 0.85 - currentLean * 22) * Math.PI / 180);
+            gfx.fillStyle = wingBrush;
+            gfx.fill(pWing);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.8;
+            gfx.lineJoin = "round";
+            gfx.stroke(pWing);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.4;
+            gfx.stroke(pWingFeather);
+            gfx.restore();
+
+            gfx.restore(); // end pelican-body
+
+            // 14. 前侧右腿、膝盖、右曲柄与右踏板
+            const fHip = transformBodyPt(frontHipBaseX, frontHipBaseY, bob, currentLean);
+            const fAnkleX = fx - 2, fAnkleY = fy - 5;
+            const fKnee = solveKnee(fHip.x, fHip.y, fAnkleX, fAnkleY);
+            const fShinRad = Math.atan2(fAnkleY - fKnee.y, fAnkleX - fKnee.x);
+
+            gfx.save();
+            gfx.translate(fHip.x, fHip.y);
+            gfx.rotate(fKnee.thighRad);
+            gfx.fillStyle = C.white;
+            gfx.fill(pFrontThigh);
+            gfx.strokeStyle = C.slate300;
+            gfx.lineWidth = 1.4;
+            gfx.stroke(pFrontThigh);
+            gfx.restore();
+
+            gfx.save();
+            gfx.translate(fKnee.x, fKnee.y);
+            gfx.rotate(fShinRad);
+            gfx.fillStyle = C.orange500;
+            gfx.fill(pFrontShin);
+            gfx.strokeStyle = C.orange600;
+            gfx.lineWidth = 0.8;
+            gfx.stroke(pFrontShin);
+            gfx.restore();
+
+            gfx.save();
+            gfx.translate(fKnee.x, fKnee.y);
+            gfx.fillStyle = C.orange200;
+            gfx.fill(pKneeCap);
+            gfx.strokeStyle = C.orange400;
+            gfx.lineWidth = 1.2;
+            gfx.stroke(pKneeCap);
+            gfx.restore();
+
+            gfx.save();
+            gfx.translate(crankCx, crankCy);
+            gfx.rotate(crankAngle);
+            gfx.fillStyle = C.slate800;
+            gfx.fill(pFrontCrank);
+            gfx.strokeStyle = C.slate500;
+            gfx.lineWidth = 1;
+            gfx.stroke(pFrontCrank);
+            gfx.fillStyle = C.slate300;
+            gfx.beginPath();
+            gfx.arc(0, 0, 3.5, 0, Math.PI * 2);
+            gfx.fill();
+            gfx.restore();
+
+            gfx.save();
+            gfx.translate(fx, fy - 4);
+            gfx.rotate(fTilt);
+            gfx.fillStyle = C.orange500;
+            gfx.fill(pFrontFoot);
+            gfx.strokeStyle = C.orange700;
+            gfx.lineWidth = 1.2;
+            gfx.lineJoin = "round";
+            gfx.stroke(pFrontFoot);
+            gfx.restore();
+
+            gfx.save();
+            gfx.translate(fx, fy);
+            gfx.rotate(fTilt);
+            gfx.fillStyle = C.slate900;
+            gfx.fillRect(-11, -3.5, 22, 7);
+            gfx.strokeStyle = C.slate600;
+            gfx.lineWidth = 1;
+            gfx.strokeRect(-11, -3.5, 22, 7);
+            gfx.fillStyle = C.amber500;
+            gfx.fillRect(-7, -1, 14, 2);
+            gfx.restore();
+
+            // 15. 点击铃铛声波脉冲
+            if (bellPulse > 0) {
+                const r = 6 + (1 - bellPulse) * 26;
+                gfx.strokeStyle = RGB(251, 191, 36, Math.round(bellPulse * 255));
+                gfx.lineWidth = 2;
+                gfx.beginPath();
+                gfx.arc(526, 158, r, 0, Math.PI * 2);
+                gfx.stroke();
+            }
+
+            } catch (err) {
+                if (statusText) statusText.textContent = "D2D ERR: " + err.message;
+            } finally {
+                gfx.restore(); // end scene transform
+                gfx.popLayer();
+            }
+        };
+
+        // ==================== 5. 渲染循环与交互绑定 ====================
+        let rafPending = false;
+        function scheduleNextFrame() {
+            if (!isRunning && bellPulse <= 0) return;
+            if (rafPending) return;
+            rafPending = true;
+            requestAnimationFrame(function() {
+                rafPending = false;
+                stage.requestPaint();
+                if (isRunning || bellPulse > 0) {
+                    scheduleNextFrame();
+                }
+            });
+        }
+
+        // 启动 60FPS 即时渲染循环
+        stage.requestPaint();
+        scheduleNextFrame();
+
+        stage.on("mousedown", function(e) {
+            if (e.button !== 1 && e.button !== 0) return;
+            bellPulse = 1.0;
+            stage.requestPaint();
+            scheduleNextFrame();
+        });
+
+        function togglePlay() {
+            isRunning = !isRunning;
+            if (isRunning) lastTime = Date.now();
+            if (iconPause) iconPause.style.display = isRunning ? "block" : "none";
+            if (iconPlay) iconPlay.style.display = isRunning ? "none" : "block";
+            if (labelToggle) labelToggle.innerText = isRunning ? "暂停" : "继续";
+            if (statusDot) {
+                if (isRunning) statusDot.classList.remove("paused");
+                else statusDot.classList.add("paused");
+            }
+            updateStatusPill();
+            if (isRunning) {
+                stage.requestPaint();
+                scheduleNextFrame();
+            }
+        }
+        if (btnToggle) btnToggle.on("click", togglePlay);
+
+        function setSpeed(mult, btn) {
+            speedMult = mult;
+            [btnSlow, btnNormal, btnFast].forEach(function(b) {
+                if (!b) return;
+                if (b === btn) b.classList.add("active");
+                else b.classList.remove("active");
+            });
+            updateStatusPill();
+        }
+        if (btnSlow) btnSlow.on("click", function() { setSpeed(0.5, btnSlow); });
+        if (btnNormal) btnNormal.on("click", function() { setSpeed(1.0, btnNormal); });
+        if (btnFast) btnFast.on("click", function() { setSpeed(2.2, btnFast); });
+
+        function applyTheme(idx) {
+            themeIndex = idx;
+            if (iconSun) iconSun.style.display = idx === 0 ? "block" : "none";
+            if (iconSunset) iconSunset.style.display = idx === 1 ? "block" : "none";
+            if (iconMoon) iconMoon.style.display = idx === 2 ? "block" : "none";
+            if (labelTheme) labelTheme.innerText = THEMES[idx].name;
+            stage.requestPaint();
+        }
+        if (btnTheme) {
+            btnTheme.on("click", function() {
+                applyTheme((themeIndex + 1) % 3);
+            });
+        }
+    })();
+});
+</script>
+</body>
+</html>

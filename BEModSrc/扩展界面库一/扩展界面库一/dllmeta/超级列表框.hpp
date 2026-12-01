@@ -334,7 +334,7 @@ public:
         cs.宽度 = 485; cs.高度 = 360; cs.边框 = 窗口边框::普通固定边框;
         cs.控制按钮 = true; cs.最小化按钮 = false; cs.最大化按钮 = false;
         cs.Esc键关闭 = true; cs.子控件焦点导航 = true; cs.图标ID = 0; cs.可视 = false;
-        cs.总在最前 = true; cs.在任务栏显示 = false;
+        cs.在任务栏显示 = false;
         if (!窗口::创建(cs, NULL, false)) return false;
         if (_g_interWnd && _g_interWnd->窗口句柄) SetWindowLongPtrW(窗口句柄, GWLP_HWNDPARENT, (LONG_PTR)_g_interWnd->窗口句柄);
         SetWindowLongPtrW(窗口句柄, GWL_EXSTYLE, GetWindowLongPtrW(窗口句柄, GWL_EXSTYLE) & ~WS_EX_APPWINDOW);

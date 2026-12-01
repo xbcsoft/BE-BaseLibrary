@@ -65,7 +65,7 @@ bool 运行(c_StrX 文件名, c_StrX 命令参数 = "", bool 是否等待 = fals
 		}
 	};
 	SHELLEXECUTEINFOW sei = { sizeof(sei) };
-	sei.fMask = 是否等待 ? SEE_MASK_NOCLOSEPROCESS : 0;
+	sei.fMask = SEE_MASK_FLAG_NO_UI | (是否等待 ? SEE_MASK_NOCLOSEPROCESS : 0);
 	sei.lpVerb = 是否以管理员权限 ? _W("runas") : NULL;
 	sei.lpFile = 文件名;
 	sei.lpParameters = !命令参数 ? NULL : (charW*)命令参数;
@@ -167,9 +167,7 @@ void 鸣叫(int type = MB_OK) { MessageBeep(type); }
 
 int 取启动时间() { return (int)GetTickCount(); }
 
-namespace {
-HCURSOR g_hWaitCursorPrev = NULL;
-}
+static HCURSOR g_hWaitCursorPrev = NULL;
 
 /**置等待鼠标
  * 本命令设置现行鼠标的形状为沙漏形，用作在即将长时间执行程序前提示操作者。
@@ -223,8 +221,8 @@ StrX 读配置项(c_StrX 配置文件名, c_StrX 节名称, c_StrX 配置项名�
  * @param 欲写入值<可空> 如果参数值被省略(nil)，则删除所指定配置项。
  * @return 成功返回真，失败返回假。
  */
-bool 写配置项(c_StrX 配置文件名, c_StrX 节名称, NilOpt<c_StrX> 配置项名称 = nil,
-	NilOpt<c_StrX> 欲写入值 = nil) {
+bool 写配置项(c_StrX 配置文件名, c_StrX 节名称, 可空<c_StrX> 配置项名称 = nil,
+	可空<c_StrX> 欲写入值 = nil) {
 	const charW* lpKey = (配置项名称 != nil) ? (const charW*)配置项名称.val : NULL;
 	const charW* lpString = (欲写入值 != nil) ? (const charW*)欲写入值.val : NULL;
 	return WritePrivateProfileStringW(节名称, lpKey, lpString, 取绝对路径(配置文件名)) != 0;

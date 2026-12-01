@@ -16,7 +16,7 @@ void _窗口01_DOM基础::载入(窗口* 父窗, bool 模态)
 void _窗口01_DOM基础::完毕(bool 模态)
 {
 	SciterUI::参数 cs;
-	cs.文件_html = "index.html";
+	cs.文件_html = "iframe简单测试/index.html";
 	st.绑定(cs, this);
 	窗口::完毕(模态);
 }

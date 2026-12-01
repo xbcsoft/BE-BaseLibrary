@@ -27,28 +27,33 @@ struct __启动窗口 : 窗口
 		 */
 		可空<char> 事件_窗口外围被拉伸(int x, int y, int w, int h, bool inLeft, bool inRight, bool inTop, bool inBottom, bool inCornerLeft, bool inCornerRight, bool inCornerTop, bool inCornerBottom)
 		{
-			// 【示范】：将拉伸热区向窗口内部进一步延伸放大（例如内部扩展 15~25px），让鼠标更容易抓取拉伸
-			int innerMargin = dpi(10);   // 四条边拉伸热区向内延伸 10px
-			int cornerSize = dpi(25);   // 四个角斜向拉伸大热区扩展为 25x25px
+			// DWM 原生阴影模式下，避免顶部/右侧热区侵入标题栏关闭按钮与右侧滚动条
+			int leftMargin = dpi(12);
+			int rightMargin = dpi(7);
+			int topMargin = dpi(4);
+			int bottomMargin = dpi(12);
+			int topCornerW = dpi(15);
+			int topCornerH = dpi(8);
+			int bottomCornerSize = dpi(18);
 
-			// 1. 优先判定四个角（向内扩展到 25px 区域）
-			if (x >= 0 && x < cornerSize && y >= 0 && y < cornerSize)
+			// 1. 优先判定四个角
+			if (x >= 0 && x < topCornerW && y >= 0 && y < topCornerH)
 				return (char)HTTOPLEFT;
-			if (x >= w - cornerSize && x < w && y >= 0 && y < cornerSize)
+			if (x >= w - topCornerW && x < w && y >= 0 && y < topCornerH)
 				return (char)HTTOPRIGHT;
-			if (x >= 0 && x < cornerSize && y >= h - cornerSize && y < h)
+			if (x >= 0 && x < bottomCornerSize && y >= h - bottomCornerSize && y < h)
 				return (char)HTBOTTOMLEFT;
-			if (x >= w - cornerSize && x < w && y >= h - cornerSize && y < h)
+			if (x >= w - bottomCornerSize && x < w && y >= h - bottomCornerSize && y < h)
 				return (char)HTBOTTOMRIGHT;
 
-			// 2. 判定四条边（向内扩展到 15px 区域）
-			if (x >= 0 && x < innerMargin)
+			// 2. 判定四条边
+			if (x >= 0 && x < leftMargin)
 				return (char)HTLEFT;
-			if (x >= w - innerMargin && x < w)
+			if (x >= w - rightMargin && x < w)
 				return (char)HTRIGHT;
-			if (y >= 0 && y < innerMargin)
+			if (y >= 0 && y < topMargin)
 				return (char)HTTOP;
-			if (y >= h - innerMargin && y < h)
+			if (y >= h - bottomMargin && y < h)
 				return (char)HTBOTTOM;
 
 			// 3. 其余内部区域返回 nil，表示无需额外定制，沿用默认逻辑

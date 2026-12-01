@@ -198,7 +198,7 @@ public:
 		else SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcCenter, 0);
 		int wndX = rcCenter.left + ((rcCenter.right - rcCenter.left) - wndW) / 2;
 		int wndY = rcCenter.top + ((rcCenter.bottom - rcCenter.top) - wndH) / 2;
-		窗口 = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"BETree2DEditor", L"树型框项目设置", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+		窗口 = CreateWindowExW(WS_EX_TOOLWINDOW, L"BETree2DEditor", L"树型框项目设置", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
 			wndX, wndY, wndW, wndH, owner, NULL, g_hInst, this);
 		初始化API字体();
 		列表 = 创建API控件(L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP, 11, 11, 280, 272, 100, WS_EX_CLIENTEDGE);

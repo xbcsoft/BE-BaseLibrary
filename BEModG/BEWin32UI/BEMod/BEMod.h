@@ -9,10 +9,13 @@ extern float _g_dpi_bak;
 extern int _g_wndCount;
 class 窗口;
 extern 窗口* _g_interWnd;
+extern bool BE_处于设计模式;
+using FN_自定义消息循环 = int(*)(HWND* pModalHwnd);
+extern FN_自定义消息循环 BE_自定义消息循环;
 #pragma endregion
 
 #pragma region BEWin32Base
-//#version 0.7
+//#version 0.9
 #include <BEWin32Base/BEWin32Base.h>
 #ifndef _LIB
 #ifdef _DEBUG
@@ -46,4 +49,3 @@ extern 窗口* _g_interWnd;
 #endif
 #endif
 #pragma endregion
-

@@ -12,8 +12,8 @@ int main(int nCShow = SW_SHOWNORMAL, char** argVec = nullptr)
 
 	//窗口00_JS基础.载入();
 	//窗口01_DOM基础.载入();
-	//窗口02_JS异步协程.载入();
-	窗口03_JS模块化动态页面.载入();
+	窗口02_JS异步协程.载入();
+	//窗口03_JS模块化动态页面.载入();
 
 	return Win32消息循环();
 }

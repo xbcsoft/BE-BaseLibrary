@@ -349,94 +349,16 @@ body.theme-light input[type="password"]:focus,
 body.theme-light textarea:focus,
 body.theme-light .metro-input:focus,
 body.theme-light .metro-textarea:focus,
+body.theme-light input[type="text"][text-menu-open],
+body.theme-light input[type="password"][text-menu-open],
+body.theme-light textarea[text-menu-open],
+body.theme-light .metro-input[text-menu-open],
+body.theme-light .metro-textarea[text-menu-open],
 body.theme-light select:focus,
 body.theme-light .metro-native-select:focus {
     border-color: var(--accent-color, #0078d7);
     box-shadow: 0 0 0 3px var(--accent-glow, rgba(0, 120, 215, .35));
     outline: none;
-}
-
-/*
- * Sciter scrolls an edit control's padding together with overflowing text.
- * Keep the visible frame and its 10px gutters outside the scrolling control.
- */
-.metro-input-shell {
-    box-sizing: border-box;
-    width: 1*;
-    min-width: 0;
-    height: 32px;
-    flow: horizontal;
-    content-vertical-align: middle;
-    padding: 0 10px;
-    background: #1e1e1e;
-    color: #ffffff;
-    border: 1px solid #555555;
-    border-radius: 0;
-    cursor: text;
-    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
-}
-
-body.theme-light .metro-input-shell {
-    background: #ffffff;
-    color: #222222;
-    border-color: #cccccc;
-}
-
-.metro-input-shell:hover,
-body.theme-light .metro-input-shell:hover {
-    border-color: var(--accent-hover, #1c8ce3);
-    box-shadow: 0 0 0 3px var(--accent-glow, rgba(0, 120, 215, .35));
-}
-
-.metro-input-shell[input-focused],
-.metro-input-shell[text-menu-open],
-body.theme-light .metro-input-shell[input-focused],
-body.theme-light .metro-input-shell[text-menu-open] {
-    border-color: var(--accent-color, #0078d7);
-    box-shadow: 0 0 0 3px var(--accent-glow, rgba(0, 120, 215, .35));
-}
-
-.metro-input-shell > input[type="text"],
-.metro-input-shell > input[type="password"],
-.metro-input-shell > .metro-input,
-.metro-input-shell > input[type="text"]:hover,
-.metro-input-shell > input[type="password"]:hover,
-.metro-input-shell > .metro-input:hover,
-.metro-input-shell > input[type="text"]:focus,
-.metro-input-shell > input[type="password"]:focus,
-.metro-input-shell > .metro-input:focus,
-.metro-input-shell > input[type="text"][text-menu-open],
-.metro-input-shell > input[type="password"][text-menu-open],
-.metro-input-shell > .metro-input[text-menu-open] {
-    box-sizing: border-box;
-    width: 1*;
-    min-width: 0;
-    height: 30px;
-    padding: 0;
-    content-vertical-align: middle;
-    color: #ffffff;
-    background: #1e1e1e;
-    border: none;
-    border-radius: 0;
-    outline: none;
-    box-shadow: none;
-    cursor: text;
-    transition: none;
-}
-
-body.theme-light .metro-input-shell > input[type="text"],
-body.theme-light .metro-input-shell > input[type="password"],
-body.theme-light .metro-input-shell > .metro-input,
-body.theme-light .metro-input-shell > input[type="text"]:hover,
-body.theme-light .metro-input-shell > input[type="password"]:hover,
-body.theme-light .metro-input-shell > .metro-input:hover,
-body.theme-light .metro-input-shell > input[type="text"]:focus,
-body.theme-light .metro-input-shell > input[type="password"]:focus,
-body.theme-light .metro-input-shell > .metro-input:focus {
-    color: #222222;
-    background: #ffffff;
-    border: none;
-    box-shadow: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -601,29 +523,25 @@ body.theme-light .metro-radio-box {
    10. Toggle Switch Component
    -------------------------------------------------------------------------- */
 .metro-switch {
-    position: relative;
     width: 48px;
     height: 24px;
-    display: inline-block;
+    flow: stack;
+    cursor: pointer;
 }
 
 .metro-switch input {
-    display: block;
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    opacity: 0.01;
-    z-index: 3;
+    display: none;
 }
 
 .metro-switch-track {
+    display: block;
     width: 48px;
     height: 24px;
+    padding: 2px;
     background: #444444;
     border: 2px solid #666666;
     border-radius: 12px;
     box-sizing: border-box;
-    position: relative;
     transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -633,9 +551,7 @@ body.theme-light .metro-switch-track {
 }
 
 .metro-switch-knob {
-    position: absolute;
-    left: 2px;
-    top: 2px;
+    display: block;
     width: 16px;
     height: 16px;
     border-radius: 8px;
@@ -702,7 +618,7 @@ body.theme-light .metro-progress {
 }
 
 .metro-progress-fill {
-    height: 100%;
+    height: *;
     background: var(--accent-color, #0078d7);
     transition: width 0.3s ease;
 }
@@ -711,13 +627,13 @@ body.theme-light .metro-progress {
 .progress-ring {
     width: 48px;
     height: 48px;
-    position: relative;
+    flow: stack;
+    content-horizontal-align: center;
+    content-vertical-align: middle;
 }
 
 .progress-ring-svg {
-    position: absolute;
-    left: 0;
-    top: 0;
+    display: block;
 }
 
 .progress-ring-text {
@@ -731,9 +647,7 @@ body.theme-light .progress-ring-text {
 }
 
 .progress-ring span {
-    position: absolute;
-    left: 0;
-    top: 0;
+    display: block;
     width: 48px;
     height: 48px;
     content-horizontal-align: center;
@@ -970,14 +884,13 @@ body.theme-light .dialog-body {
 
 .metro-flyout {
     box-sizing: border-box;
-    display: block;
+    display: none;
     position: absolute;
     left: 100%;
     top: 34px;
     bottom: 0;
     width: 320px;
     height: *;
-    visibility: hidden;
     background: #2d2d30;
     border-left: 2px solid var(--accent-color, #0078d7);
     padding: 20px;
@@ -985,7 +898,7 @@ body.theme-light .dialog-body {
     z-index: 90;
     flow: vertical;
     transform: translate(0, 0);
-    transition: transform 0.24s ease, visibility 0.24s ease;
+    transition: transform 0.15s ease-out;
 }
 
 body.theme-light .metro-flyout {
@@ -993,8 +906,12 @@ body.theme-light .metro-flyout {
     box-shadow: -5px 0 20px rgba(0, 0, 0, 0.15);
 }
 
+.metro-flyout.is-open {
+    display: block;
+}
+
 .metro-flyout.active {
-    visibility: visible;
+    display: block;
     transform: translate(-100%, 0);
 }
 
@@ -1125,7 +1042,6 @@ body.theme-light .metro-skeleton {
     line-height: 1.45;
     white-space: pre;
     text-selection-background-color: var(--accent-color, #0078d7);
-    text-selection-color: #ffffff;
 }
 
 .metro-btn {
@@ -1194,7 +1110,6 @@ textarea,
     caret-color: #ffffff;
     text-selection-caret-color: #ffffff;
     text-selection-background-color: var(--accent-color, #0078d7);
-    text-selection-color: #ffffff;
 }
 
 body.theme-light input[type="text"],
@@ -1205,7 +1120,6 @@ body.theme-light .metro-textarea {
     caret-color: #111111;
     text-selection-caret-color: #111111;
     text-selection-background-color: var(--accent-color, #0078d7);
-    text-selection-color: #ffffff;
 }
 
 .metro-select,
@@ -1399,7 +1313,6 @@ body.theme-light .metro-select-popup .option-item.hot {
     min-width: 0;
     height: 24px;
     cursor: default;
-    position: relative;
     flow: stack;
     content-vertical-align: middle;
 }
@@ -1408,18 +1321,27 @@ body.theme-light .metro-select-popup .option-item.hot {
     width: *;
     height: 8px;
     background: rgba(255, 255, 255, .15);
-    border: 1px solid rgba(255, 255, 255, .08);
     border-radius: 4px;
-    position: relative;
-    overflow: hidden;
-    transition: border-color .12s ease, box-shadow .12s ease;
+}
+
+/* 纯布局滑块：[fill N*][thumb 16px][rest (100-N)*]，无 position / calc，N 由 JS 写入 */
+.custom-slider-row {
+    width: *;
+    height: *;
+    flow: horizontal;
+    content-vertical-align: middle;
 }
 
 .custom-slider-fill {
     width: 0;
-    height: *;
+    height: 8px;
     background: var(--accent-color, #0078d7);
-    border-radius: 4px;
+    border-radius: 4px 0 0 4px;
+}
+
+.custom-slider-rest {
+    width: 1*;
+    height: 8px;
 }
 
 .custom-slider-thumb {
@@ -1428,11 +1350,6 @@ body.theme-light .metro-select-popup .option-item.hot {
     background: var(--accent-color, #0078d7);
     border: 2px solid #ffffff;
     border-radius: 8px;
-    position: absolute;
-    left: 0;
-    top: 50%;
-    margin-top: -8px;
-    margin-left: -8px;
     box-shadow: 0 0 3px rgba(0, 0, 0, 0.25);
     transition: background-color .12s ease, box-shadow .12s ease;
 }
@@ -1587,28 +1504,16 @@ body.theme-light .gui-check input[type="checkbox"]:checked+.gui-check-box {
 .gui-switch {
     width: 42px;
     height: 24px;
-    position: relative;
-    display: inline-block;
+    flow: stack;
     cursor: pointer;
 }
 
 .gui-switch input {
-    display: block;
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 42px;
-    height: 24px;
-    opacity: 0;
-    z-index: 2;
-    cursor: pointer;
-    margin: 0;
+    display: none;
 }
 
 .gui-switch-track {
-    position: absolute;
-    left: 0;
-    top: 0;
+    display: block;
     width: 42px;
     height: 24px;
     padding: 3px;

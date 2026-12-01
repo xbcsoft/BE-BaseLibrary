@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include "stdafx.h"
-#include <shlobj.h>
+
 
 #pragma region 动态库部分
 class 动态库
@@ -26,6 +26,8 @@ public:
 	 */
 	void 卸载();
 
+	HMODULE 取消卸载();
+
 	/**取函数地址
 	 * @param 函数名 欲获取地址的函数名称
 	 * @return 成功返回函数地址，失败返回 nullptr
@@ -39,6 +41,8 @@ template<class StrT = W>
 StrW 取命令行(Arraybe<StrW>& 命令行数组) { return _取命令行(命令行数组); }
 
 StrA 取命令行(Arraybe<StrA>& 命令行数组);
+
+StrX 取命令行();
 
 StrX 取运行目录();
 

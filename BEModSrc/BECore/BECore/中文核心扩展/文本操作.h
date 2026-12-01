@@ -3,7 +3,7 @@
 
 template<class StrT>
 size_t _取文本长度(const StrT& 文本数据);
-template size_t _取文本长度(const StrW& 文本数据);
+extern template size_t _取文本长度(const StrW& 文本数据);
 
 template<class StrT = W>
 size_t 取文本长度(const StrW& 文本数据) { return _取文本长度(文本数据); }
@@ -21,7 +21,7 @@ size_t 取文本长度(const StrA& 文本数据);
 // ===== 取文本左边 =====
 template<class StrT>
 StrT _取文本左边(const StrT& 欲取其部分的文本, size_t 欲取出字符的数目);
-template StrW _取文本左边(const StrW&, size_t);
+extern template StrW _取文本左边(const StrW&, size_t);
 
 template<class T = W>
 StrW 取文本左边(const StrW& 欲取其部分的文本, size_t 欲取出字符的数目) {
@@ -37,7 +37,7 @@ StrA 取文本左边(const StrA& 欲取其部分的文本, size_t 欲取出字�
 // ===== 取文本右边 =====
 template<class StrT>
 StrT _取文本右边(const StrT& 欲取其部分的文本, size_t 欲取出字符的数目);
-template StrW _取文本右边(const StrW&, size_t);
+extern template StrW _取文本右边(const StrW&, size_t);
 
 template<class T = W>
 StrW 取文本右边(const StrW& 欲取其部分的文本, size_t 欲取出字符的数目) {
@@ -53,7 +53,7 @@ StrA 取文本右边(const StrA& 欲取其部分的文本, size_t 欲取出字�
 // ===== 取文本子串 =====
 template<class StrT>
 StrT _取文本子串(const StrT& 欲取其部分的文本, size_t 起始取出位置, size_t 欲取出字符的数目);
-template StrW _取文本子串(const StrW&, size_t, size_t);
+extern template StrW _取文本子串(const StrW&, size_t, size_t);
 
 template<class T = W>
 StrW 取文本子串(const StrW& 欲取其部分的文本, size_t 起始取出位置, size_t 欲取出字符的数目) {
@@ -70,7 +70,7 @@ StrA 取文本子串(const StrA& 欲取其部分的文本, size_t 起始取出�
 // ===== 字符 =====
 template<class StrT, class CharT>
 StrT _字符(byte 欲取其字符的字符代码);
-template StrW _字符<StrW, charW>(byte);
+extern template StrW _字符<StrW, charW>(byte);
 
 template<class T = W>
 StrW 字符(byte 欲取其字符的字符代码) { return _字符<StrW, charW>(欲取其字符的字符代码); }
@@ -83,7 +83,7 @@ StrA 字符(byte 欲取其字符的字符代码);
 // ===== 取代码 =====
 template<class StrT>
 int _取代码(const StrT& 欲取字符代码的文本, size_t 欲取其代码的字符位置);
-template int _取代码(const StrW&, size_t);
+extern template int _取代码(const StrW&, size_t);
 
 template<class T = W>
 int 取代码(const StrW& 欲取字符代码的文本, size_t 欲取其代码的字符位置 = 0) {
@@ -101,7 +101,7 @@ int 取代码(const StrA& 欲取字符代码的文本, size_t 欲取其代码的
 // ===== 寻找文本 =====
 template<class StrT, class CharT>
 ssize_t _寻找文本(const StrT& 被搜寻的文本, const StrT& 欲寻找的文本, size_t 起始搜寻位置, bool 是否不区分大小写);
-template ssize_t _寻找文本<StrW, charW>(const StrW&, const StrW&, size_t, bool);
+extern template ssize_t _寻找文本<StrW, charW>(const StrW&, const StrW&, size_t, bool);
 
 template<class T = W>
 ssize_t 寻找文本(const StrW& 被搜寻的文本, const StrW& 欲寻找的文本, size_t 起始搜寻位置 = 0, bool 是否不区分大小写 = false) {
@@ -119,7 +119,7 @@ ssize_t 寻找文本(const StrA& 被搜寻的文本, const StrA& 欲寻找的文
 // ===== 倒找文本 =====
 template<class StrT, class CharT>
 ssize_t _倒找文本(const StrT& 被搜寻的文本, const StrT& 欲寻找的文本, size_t 起始搜寻位置, bool 是否不区分大小写);
-template ssize_t _倒找文本<StrW, charW>(const StrW&, const StrW&, size_t, bool);
+extern template ssize_t _倒找文本<StrW, charW>(const StrW&, const StrW&, size_t, bool);
 
 template<class T = W>
 ssize_t 倒找文本(const StrW& 被搜寻的文本, const StrW& 欲寻找的文本, size_t 起始搜寻位置 = SIZE_MAX, bool 是否不区分大小写 = false) {
@@ -137,7 +137,7 @@ ssize_t 倒找文本(const StrA& 被搜寻的文本, const StrA& 欲寻找的文
 // ===== 到大写 =====
 template<class StrT, class CharT>
 StrT _到大写(const StrT& 欲变换的文本);
-template StrW _到大写<StrW, charW>(const StrW&);
+extern template StrW _到大写<StrW, charW>(const StrW&);
 
 template<class T = W>
 StrW 到大写(const StrW& 欲变换的文本) { return _到大写<StrW, charW>(欲变换的文本); }
@@ -150,7 +150,7 @@ StrA 到大写(const StrA& 欲变换的文本);
 // ===== 到小写 =====
 template<class StrT, class CharT>
 StrT _到小写(const StrT& 欲变换的文本);
-template StrW _到小写<StrW, charW>(const StrW&);
+extern template StrW _到小写<StrW, charW>(const StrW&);
 
 template<class T = W>
 StrW 到小写(const StrW& 欲变换的文本) { return _到小写<StrW, charW>(欲变换的文本); }
@@ -164,7 +164,7 @@ StrA 到小写(const StrA& 欲变换的文本);
 
 template<class StrT>
 StrT _到全角(const StrT& 欲变换的文本);
-template StrW _到全角<StrW>(const StrW&);
+extern template StrW _到全角<StrW>(const StrW&);
 
 template<class T = W>
 StrW 到全角(const StrW& 欲变换的文本) { return _到全角(欲变换的文本); }
@@ -176,7 +176,7 @@ StrA 到全角(const StrA& 欲变换的文本);
 
 template<class StrT>
 StrT _到半角(const StrT& 欲变换的文本);
-template StrW _到半角<StrW>(const StrW&);
+extern template StrW _到半角<StrW>(const StrW&);
 
 template<class T = W>
 StrW 到半角(const StrW& 欲变换的文本) { return _到半角(欲变换的文本); }
@@ -189,7 +189,7 @@ StrA 到半角(const StrA& 欲变换的文本);
 // ===== 删首空 =====
 template<class StrT, class CharT>
 StrT _删首空(const StrT& 欲删除空格的文本);
-template StrW _删首空<StrW, charW>(const StrW&);
+extern template StrW _删首空<StrW, charW>(const StrW&);
 
 template<class T = W>
 StrW 删首空(const StrW& 文本数据) { return _删首空<StrW, charW>(文本数据); }
@@ -202,7 +202,7 @@ StrA 删首空(const StrA& 欲删除空格的文本);
 // ===== 删尾空 =====
 template<class StrT, class CharT>
 StrT _删尾空(const StrT& 欲删除空格的文本);
-template StrW _删尾空<StrW, charW>(const StrW&);
+extern template StrW _删尾空<StrW, charW>(const StrW&);
 
 template<class T = W>
 StrW 删尾空(const StrW& 文本数据) { return _删尾空<StrW, charW>(文本数据); }
@@ -224,7 +224,7 @@ StrA 删首尾空(const StrA& txt);
 // ===== 删全部空 =====
 template<class StrT, class CharT>
 StrT _删全部空(const StrT& txt);
-template StrW _删全部空<StrW, charW>(const StrW&);
+extern template StrW _删全部空<StrW, charW>(const StrW&);
 
 template<class T = W>
 StrW 删全部空(const StrW& txt) { return _删全部空<StrW, charW>(txt); }
@@ -237,7 +237,7 @@ StrA 删全部空(const StrA& txt);
 // ===== 文本替换（按位置）=====
 template<class StrT, class CharT>
 StrT _文本替换(const StrT& 欲被替换的文本, size_t 起始替换位置, size_t 替换长度, const StrT& 用作替换的文本);
-template StrW _文本替换<StrW, charW>(const StrW&, size_t, size_t, const StrW&);
+extern template StrW _文本替换<StrW, charW>(const StrW&, size_t, size_t, const StrW&);
 
 template<class T = W>
 StrW 文本替换(const StrW& 欲被替换的文本, size_t 起始替换位置, size_t 替换长度, const StrW& 用作替换的文本) {
@@ -256,7 +256,7 @@ StrA 文本替换(const StrA& 欲被替换的文本, size_t 起始替换位置, 
 template<typename StrT, typename CharT>
 StrT _子文本替换(const StrT& 欲被替换的文本, const StrT& 欲被替换的子文本,
 	const StrT& 用作替换的子文本, size_t 进行替换的起始位置, int 替换进行的次数, bool 是否区分大小写);
-template StrW _子文本替换<StrW, charW>(const StrW&, const StrW&, const StrW&, size_t, int, bool);
+extern template StrW _子文本替换<StrW, charW>(const StrW&, const StrW&, const StrW&, size_t, int, bool);
 
 template<class T = W>
 StrW 子文本替换(const StrW& 欲被替换的文本, const StrW& 欲被替换的子文本, const StrW& 用作替换的子文本, size_t 起始位置 = 0, int 次数 = -1, bool 区分大小写 = true) {
@@ -277,7 +277,7 @@ StrA 子文本替换(const StrA& 欲被替换的文本, const StrA& 欲被替换
 // ===== 取空白文本 =====
 template<class StrT>
 StrT _取空白文本(size_t 重复次数);
-template StrW _取空白文本<StrW>(size_t);
+extern template StrW _取空白文本<StrW>(size_t);
 
 template<class StrT = W>
 StrW 取空白文本(size_t 重复次数) { return _取空白文本<StrW>(重复次数); }
@@ -290,7 +290,7 @@ StrA 取空白文本(size_t 重复次数);
 // ===== 取重复文本 =====
 template<class StrT>
 StrT _取重复文本(size_t 重复次数, const StrT& 待重复文本);
-template StrW _取重复文本<StrW>(size_t, const StrW&);
+extern template StrW _取重复文本<StrW>(size_t, const StrW&);
 
 template<class T = W>
 StrW 取重复文本(size_t 重复次数, const StrW& 待重复文本) { return _取重复文本(重复次数, 待重复文本); }
@@ -341,7 +341,7 @@ StrT _文本_取之间(const StrT& 完整内容, const StrT& 左边文本, const
 	ssize_t 左偏移, ssize_t 右偏移, bool 是否倒找, size_t 开始寻找位置,
 	ssize_t(*fn寻找)(const StrT&, const StrT&, size_t, bool),
 	ssize_t(*fn倒找)(const StrT&, const StrT&, size_t, bool));
-template StrW _文本_取之间<StrW>(const StrW&, const StrW&, const StrW&, 可空<size_t>, 可空<size_t>, ssize_t, ssize_t, bool, size_t, ssize_t(*)(const StrW&, const StrW&, size_t, bool), ssize_t(*)(const StrW&, const StrW&, size_t, bool));
+extern template StrW _文本_取之间<StrW>(const StrW&, const StrW&, const StrW&, 可空<size_t>, 可空<size_t>, ssize_t, ssize_t, bool, size_t, ssize_t(*)(const StrW&, const StrW&, size_t, bool), ssize_t(*)(const StrW&, const StrW&, size_t, bool));
 
 template<class T = W>
 StrW 文本_取之间(const StrW& 完整内容, const StrW& 左边文本 = StrW(), const StrW& 右边文本 = StrW(),
@@ -368,7 +368,7 @@ StrA 文本_取之间(const StrA& 完整内容, const StrA& 左边文本 = StrA(
 // ===== 文本_对比左边 =====
 template<class StrT, class CharT>
 bool _文本_对比左边(const StrT& 原文本, const StrT& 左边文本, bool 是否不区分大小写);
-template bool _文本_对比左边<StrW, charW>(const StrW&, const StrW&, bool);
+extern template bool _文本_对比左边<StrW, charW>(const StrW&, const StrW&, bool);
 
 template<class T = W>
 bool 文本_对比左边(const StrW& 原文本, const StrW& 左边文本, bool 是否不区分大小写 = false) { return _文本_对比左边<StrW, charW>(原文本, 左边文本, 是否不区分大小写); }
@@ -383,7 +383,7 @@ bool 文本_对比左边(const StrA& 原文本, const StrA& 左边文本, bool �
 // ===== 文本_对比右边 =====
 template<class StrT, class CharT>
 bool _文本_对比右边(const StrT& 原文本, const StrT& 右边文本, bool 是否不区分大小写);
-template bool _文本_对比右边<StrW, charW>(const StrW&, const StrW&, bool);
+extern template bool _文本_对比右边<StrW, charW>(const StrW&, const StrW&, bool);
 
 template<class T = W>
 bool 文本_对比右边(const StrW& 原文本, const StrW& 右边文本, bool 是否不区分大小写 = false) { return _文本_对比右边<StrW, charW>(原文本, 右边文本, 是否不区分大小写); }
@@ -398,7 +398,7 @@ bool 文本_对比右边(const StrA& 原文本, const StrA& 右边文本, bool �
 // ===== 文本_对比 =====
 template<class StrT, class CharT>
 bool _文本_对比(const StrT& 原文本, const StrT& 左边文本, const StrT& 右边文本, bool 是否不区分大小写);
-template bool _文本_对比<StrW, charW>(const StrW&, const StrW&, const StrW&, bool);
+extern template bool _文本_对比<StrW, charW>(const StrW&, const StrW&, const StrW&, bool);
 
 template<class T = W>
 bool 文本_对比(const StrW& 原文本, const StrW& 左边文本 = StrW(), const StrW& 右边文本 = StrW(), bool 是否不区分大小写 = false) { return _文本_对比<StrW, charW>(原文本, 左边文本, 右边文本, 是否不区分大小写); }
@@ -419,27 +419,27 @@ bool 文本_对比(const StrA& 原文本, const StrA& 左边文本 = StrA(), con
 // ===== 路径处理内部辅助 =====
 template<class StrT, class CharT>
 StrT _路径_取文件名(const StrT& 路径, const CharT* ptr);
-template StrW _路径_取文件名<StrW, charW>(const StrW&, const charW*);
+extern template StrW _路径_取文件名<StrW, charW>(const StrW&, const charW*);
 
 template<class StrT, class CharT>
 StrT _路径_去文件名(const StrT& 路径, const CharT* ptr);
-template StrW _路径_去文件名<StrW, charW>(const StrW&, const charW*);
+extern template StrW _路径_去文件名<StrW, charW>(const StrW&, const charW*);
 
 template<class StrT, class CharT>
 StrT _路径_保证去尾(const StrT& 路径, const CharT* ptr);
-template StrW _路径_保证去尾<StrW, charW>(const StrW&, const charW*);
+extern template StrW _路径_保证去尾<StrW, charW>(const StrW&, const charW*);
 
 template<class StrT, class CharT>
 StrT _路径_取后缀(const StrT& 路径, const CharT* ptr, bool 保留点号);
-template StrW _路径_取后缀<StrW, charW>(const StrW&, const charW*, bool);
+extern template StrW _路径_取后缀<StrW, charW>(const StrW&, const charW*, bool);
 
 template<class StrT, class CharT>
 StrT _路径_去后缀(const StrT& 路径, const CharT* ptr);
-template StrW _路径_去后缀<StrW, charW>(const StrW&, const charW*);
+extern template StrW _路径_去后缀<StrW, charW>(const StrW&, const charW*);
 
 template<class StrT, class CharT>
 StrT _路径_取不带后缀文件名(const StrT& 路径, const CharT* ptr);
-template StrW _路径_取不带后缀文件名<StrW, charW>(const StrW&, const charW*);
+extern template StrW _路径_取不带后缀文件名<StrW, charW>(const StrW&, const charW*);
 
 // =================== 公开接口 ===================
 template<class T = W>

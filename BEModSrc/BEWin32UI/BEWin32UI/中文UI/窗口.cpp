@@ -1,6 +1,8 @@
 ﻿#include "容器类.h"
 #include "控件类.h"
 
+static void(*_fn清理托盘)(HWND) = nullptr;
+
 定义_枚举型(窗口位置, char,
 	通常 = 0, 居中 = 1, 最小化 = 2, 最大化 = 4
 );
@@ -155,9 +157,13 @@ public:
 			UpdateWindow(窗口句柄);
 		}
 		if (模态) {
-			MSG msg;
-			while (GetMessageW(&msg, NULL, 0, 0) && 窗口句柄) {
-				_消息循环处理过程
+			if (BE_自定义消息循环) {
+				BE_自定义消息循环(&窗口句柄);
+			} else {
+				MSG msg;
+				while (窗口句柄 && GetMessageW(&msg, NULL, 0, 0)) {
+					_消息循环处理过程
+				}
 			}
 			if (父容器) 父容器->禁止_(false);
 		}
@@ -214,6 +220,10 @@ public:
 		} else {
 			Shell_NotifyIconW(NIM_ADD, &nid);
 			_是否有托盘图标 = true;
+			_fn清理托盘 = [](HWND hwnd) {
+				NOTIFYICONDATAW d = { sizeof(NOTIFYICONDATAW), hwnd, 1 };
+				Shell_NotifyIconW(NIM_DELETE, &d);
+			};
 		}
 	}
 
@@ -309,13 +319,24 @@ public:
 	bool 销毁(bool 同步 = false) {
 		if (!同步) {
 			if (窗口句柄) {
+				if (父容器) {
+					父容器->禁止_(false);
+					SetActiveWindow(父容器->窗口句柄);
+				}
 				PostMessageW(窗口句柄, WM_APP, 0, 0);
 				return true;
 			}
 			return false;
 		}
 		if (窗口句柄) {
-			置托盘图标(NULL);
+			if (父容器) {
+				父容器->禁止_(false);
+				SetActiveWindow(父容器->窗口句柄);
+			}
+			if (_是否有托盘图标 && _fn清理托盘) {
+				_fn清理托盘(窗口句柄);
+				_是否有托盘图标 = false;
+			}
 			_wa.destroy();
 			_g_wndCount--;
 			容器类::销毁(true);
@@ -371,7 +392,7 @@ public:
 	 * @param 是否自定义ID
 	 * @return 如果是自定义ID找到返回真找不到返回假，非自定义ID总是返回真
 	 */
-	bool 快捷键_ID反取(WORD cmdID, 可空<BYTE&> 主热键, 可空<BYTE&> 控制键 = 空,
+	bool 快捷键_ID反取(WORD cmdID, BYTE& 主热键, BYTE& 控制键,
 		bool 是否自定义ID = false) {
 		if (是否自定义ID) {
 			for (auto& it : _wa.keys)
@@ -387,6 +408,19 @@ public:
 		主热键 = LOBYTE(cmdID);
 		控制键 = HIBYTE(cmdID);
 		return true;
+	}
+
+	/**快捷键_ID反取（便捷重载版，返回主热键代码）
+	 * @param cmdID
+	 * @param 控制键<可空>
+	 * @param 是否自定义ID=false
+	 * @return
+	 */
+	BYTE 快捷键_ID反取(WORD cmdID, 可空<BYTE&> 控制键 = 空, bool 是否自定义ID = false)
+	{
+		BYTE mainkey;
+		快捷键_ID反取(cmdID, mainkey, (BYTE&)(控制键.p), 是否自定义ID);
+		return mainkey;
 	}
 
 	/**从已有的快捷键查询cmdID（含两种查询方式）
@@ -472,9 +506,9 @@ public:
 	}
 
 	void _初始化Esc快捷键() {
-		Arraybe<ACCEL> keys;
-		keys.push({ FVIRTKEY, VK_ESCAPE, 0 }); //按ESC键退出
-		_wa.set(窗口句柄, keys);
+		_wa.hwnd = 窗口句柄;
+		_wa.keys.push({ FVIRTKEY, VK_ESCAPE, 0 }); //按ESC键退出
+		_wa.update();
 	}
 
 	static int __比较停留顺序(const void* a, const void* b) {
@@ -506,8 +540,13 @@ public:
 	virtual void 事件_创建本体() {}
 	virtual bool 事件_被关闭() { return true; }
 	virtual void 事件_被销毁() {}
+
+	/**事件_快捷键，只有使用 快捷键_注册() 注册后才会响应此事件回调
+	 * @param cmdID 自定义ID 或 主热键与控制键的字节组合
+	 */
 	virtual void 事件_快捷键(WORD cmdID) {}
 	virtual void 事件_菜单项被单击(int 菜单ID) {}
+
 	/**事件_托盘
 	 * @param 操作类型 1、#单击左键；2、#双击；3、#单击右键。
 	 */
@@ -552,7 +591,10 @@ LRESULT 窗口::挂接消息(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		if (事件_被关闭() == false) {
 			return 0;
 		}
-		if (父容器) SetActiveWindow(父容器->窗口句柄);
+		if (父容器) {
+			父容器->禁止_(false);
+			SetActiveWindow(父容器->窗口句柄);
+		}
 		break;
 	case WM_LBUTTONDOWN:
 		if (随意移动_) {
@@ -600,6 +642,9 @@ LRESULT 窗口::挂接消息(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 int Win32消息循环()
 {
 	if (_g_wndCount==0)return 0;
+	if (BE_自定义消息循环) {
+		return BE_自定义消息循环(nullptr);
+	}
 	MSG msg;
 	while (GetMessage(&msg, NULL, 0, 0))
 	{
@@ -625,15 +670,16 @@ int Win32消息循环()
 //那么当内层循环结束、控制权交还给外层的 GetMessage 时，队列里就再也没有 WM_QUIT 消息了（程序无法退出）。
 #pragma endregion
 
-void 处理事件()
+bool 处理事件()
 {
 	MSG msg;
 	while (PeekMessage(&msg, 0, 0, 0, 1))
 	{
 		if (msg.message == WM_QUIT) {
 			PostQuitMessage((int)msg.wParam);
-			break;
+			return false;
 		}
 		_消息循环处理过程;
 	}
+	return true;
 }

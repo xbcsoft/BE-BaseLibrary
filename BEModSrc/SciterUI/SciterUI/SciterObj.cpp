@@ -58,8 +58,15 @@ class EXP SciterObj
 	friend class SciterDom;
 public:
 	VALUE val;
-	SciterObj() {
+	SciterObj(VALUE_TYPE type = T_UNDEFINED) {
 		g_sapi->ValueInit(&val);
+		if (type == T_ARRAY) {
+			g_sapi->ValueFromString(&val, L"[]", 2, CVT_JSON_LITERAL);
+		} else if (type == T_MAP || type == T_OBJECT) {
+			g_sapi->ValueFromString(&val, L"{}", 2, CVT_JSON_LITERAL);
+		} else if (type == T_NULL) {
+			g_sapi->ValueFromString(&val, L"null", 4, CVT_JSON_LITERAL);
+		}
 	}
 
 	SciterObj(const SciterObj& other) {
@@ -91,7 +98,7 @@ public:
 	/**务必保证此对象是HTML的元素类型
 	 * @return 非元素返回nullptr
 	 */
-	HELEMENT _取元素句柄() const{
+	HELEMENT _取元素句柄() const {
 		HELEMENT he = NULL;
 		g_sapi->SciterElementUnwrap(&val, &he);
 		return he;
@@ -117,6 +124,7 @@ public:
 	SciterObj(const byte(&arr)[N]) { _SciterValueSet(val, Bytes(arr)); }
 
 	SciterObj(c_StrU8 str) { _SciterValueSet(val, str); }
+	SciterObj(c_StrA str) { _SciterValueSet(val, (StrU8&)str); }
 
 	SciterObj(c_StrW str) { _SciterValueSet(val, str); }
 
@@ -337,6 +345,13 @@ private:
 	}
 
 public:
+	bool 是否为null() {
+		return val.t == T_UNDEFINED;
+	}
+	bool 是否为undefined() {
+		return val.t == T_NULL;
+	}
+
 	SciterObj 取属性(c_StrX 属性名, char 分隔符 = '.') const {
 		const StrW& fullKey = 属性名;
 		const wchar_t* p = fullKey;
@@ -450,37 +465,7 @@ public:
 	bool 方法_(
 		c_StrU8 方法名,
 		std::initializer_list<r_SciterObj> 参数,
-		可空<SciterObj&> 结果 = 空, 可空<StrU8&> 错误文本 = 空)
-	{
-		SciterObj fn = 取属性(方法名);
-
-		UINT argc = (UINT)参数.size();
-		const VALUE* argv = (argc > 0) ? (const VALUE*)参数.begin() : NULL;
-
-		SciterObj callResult;
-		UINT ures = g_sapi->ValueInvoke(&fn.val, (VALUE*)&val,
-			argc, argv, &callResult.val, NULL);
-
-		if (callResult.val.t == T_STRING && callResult.val.u == UT_STRING_ERROR) {
-			if (错误文本 != 空) {
-				错误文本 = (StrU8)callResult;
-			}
-			return false;
-		}
-
-		if (ures != HV_OK) {
-			if (错误文本 != 空) {
-				错误文本 = "SciterJS: 方法调用失败错误代码=" + 到文本(ures);
-			}
-			return false;
-		}
-
-		if (结果 != 空) {
-			if (callResult._是JS引用对象()) callResult._jsCtx = _jsCtx;
-			((SciterObj&)结果) = (SciterObj&&)callResult;
-		}
-		return true;
-	}
+		可空<SciterObj&> 结果 = 空, 可空<StrU8&> 错误文本 = 空);
 
 
 	/**等待文档加载完毕
@@ -529,12 +514,27 @@ StrX __AutoStr__(const SciterObj& obj) {
 }
 
 //用于std::initializer_list<r_SciterObj>的代理
+//Sciter 内部的字符串、字节集、数组、对象、JS 引用全都是引用计数，
+//ValueCopy 只是把引用计数+1 再拷 16 字节，不会深拷贝大数组/大对象；析构 ValueClear 就是-1
 class EXP r_SciterObj
 {
 public:
 	VALUE val;
 	r_SciterObj() { g_sapi->ValueInit(&val); }
-	r_SciterObj(const SciterObj& obj) : val(obj.val) {}
+	r_SciterObj(const SciterObj& obj) {
+		g_sapi->ValueInit(&val);
+		g_sapi->ValueCopy(&val, &obj.val);
+	}
+	r_SciterObj(const r_SciterObj& other) {
+		g_sapi->ValueInit(&val);
+		g_sapi->ValueCopy(&val, &other.val);
+	}
+	r_SciterObj(r_SciterObj&& other) noexcept : val(other.val) {
+		g_sapi->ValueInit(&other.val);
+	}
+	~r_SciterObj() {
+		g_sapi->ValueClear(&val);
+	}
 	r_SciterObj(int n) { _SciterValueSet(val, n); }
 	r_SciterObj(int64 n) { _SciterValueSet(val, n); }
 	r_SciterObj(double d) { _SciterValueSet(val, d); }
@@ -542,12 +542,48 @@ public:
 	r_SciterObj(const char* str) { _SciterValueSet(val, str); }
 	r_SciterObj(const charW* str) { _SciterValueSet(val, str); }
 	r_SciterObj(c_StrU8 str) { _SciterValueSet(val, str); }
+	r_SciterObj(c_StrA str) { _SciterValueSet(val, (StrU8&)str); }
 	r_SciterObj(c_StrW str) { _SciterValueSet(val, str); }
 	r_SciterObj(c_Bytes bytes) { _SciterValueSet(val, bytes); }
 
 	template <int N>
 	r_SciterObj(const byte(&arr)[N]) { _SciterValueSet(val, Bytes(arr)); }
 };
+
+bool SciterObj::方法_(
+	c_StrU8 方法名,
+	std::initializer_list<r_SciterObj> 参数,
+	可空<SciterObj&> 结果, 可空<StrU8&> 错误文本)
+{
+	SciterObj fn = 取属性(方法名);
+
+	UINT argc = (UINT)参数.size();
+	const VALUE* argv = (argc > 0) ? (const VALUE*)参数.begin() : NULL;
+
+	SciterObj callResult;
+	UINT ures = g_sapi->ValueInvoke(&fn.val, (VALUE*)&val,
+		argc, argv, &callResult.val, NULL);
+
+	if (callResult.val.t == T_STRING && callResult.val.u == UT_STRING_ERROR) {
+		if (错误文本 != 空) {
+			错误文本 = (StrU8)callResult;
+		}
+		return false;
+	}
+
+	if (ures != HV_OK) {
+		if (错误文本 != 空) {
+			错误文本 = "SciterJS: 方法调用失败错误代码=" + 到文本(ures);
+		}
+		return false;
+	}
+
+	if (结果 != 空) {
+		if (callResult._是JS引用对象()) callResult._jsCtx = _jsCtx;
+		((SciterObj&)结果) = (SciterObj&&)callResult;
+	}
+	return true;
+}
 
 bool SciterObj::方法_(
 	c_StrU8 方法名,

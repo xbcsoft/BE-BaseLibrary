@@ -17,7 +17,6 @@ void swap(T& a, T& b) {
 } // namespace be
 
 
-
 #define _BETPL_DEF
 #ifdef _WIN32
 #define LINEBKPLAT "\r\n"
@@ -40,6 +39,7 @@ void swap(T& a, T& b) {
     _assign_helper(__VA_ARGS__); \
 } while (0)
 
+#define _EXPAND(x) x
 #define CHOOSE_CASE_1(v, x)      case v: return x;
 #define CHOOSE_CASE_2(v, x, ...) case v: return x; _EXPAND(CHOOSE_CASE_1(v+1, __VA_ARGS__))
 #define CHOOSE_CASE_3(v, x, ...) case v: return x; _EXPAND(CHOOSE_CASE_2(v+1, __VA_ARGS__))
@@ -50,7 +50,6 @@ void swap(T& a, T& b) {
 #define CHOOSE_CASE_8(v, x, ...) case v: return x; _EXPAND(CHOOSE_CASE_7(v+1, __VA_ARGS__))
 #define CHOOSE_CASE_9(v, x, ...) case v: return x; _EXPAND(CHOOSE_CASE_8(v+1, __VA_ARGS__))
 #define CHOOSE_CASE_10(v, x, ...) case v: return x; _EXPAND(CHOOSE_CASE_9(v+1, __VA_ARGS__))
-#define _EXPAND(x) x
 #define GET_MACRO_CHOOSE_HELPER(_1,_2,_3,_4,_5,_6,_7,_8,_9,_10,NAME,...) NAME
 #define GET_MACRO_CHOOSE_A(args) _EXPAND(GET_MACRO_CHOOSE_HELPER args)
 #define GET_MACRO_CHOOSE(...) GET_MACRO_CHOOSE_A((__VA_ARGS__, CHOOSE_CASE_10, CHOOSE_CASE_9, CHOOSE_CASE_8, CHOOSE_CASE_7, CHOOSE_CASE_6, CHOOSE_CASE_5, CHOOSE_CASE_4, CHOOSE_CASE_3, CHOOSE_CASE_2, CHOOSE_CASE_1))
@@ -81,7 +80,7 @@ public:
 	NilOpt(Nil) : has(false) {}
 	NilOpt(const T& v) : val(v), has(true) {}
 	NilOpt(const char* s) : has(false) {
-		if constexpr (be::same<T, StrA> || be::same<T, StrU8> || be::same<T, BR>) {
+		if constexpr (be::sames<T, StrA, StrU8, BR>) {
 			has = (s != nullptr); if (has) val = (T)s;
 		}
 	}
@@ -131,13 +130,13 @@ public:
 	NilOpt() : p(&val), has(false) {}
 	NilOpt(Nil) : p(&val), has(false) {}
 	NilOpt(const T& v) : p(&v), has(true) {}
-	
+
 	template<typename U, typename = be::enable_if<!be::same<U, T>>>
 	NilOpt(const U& s) : val(s), p(&val), has(true) {}
 
 	// StrA/W/U8 对象内部对常指针进行的是引用构造
 	NilOpt(const char* s) : val(s ? s : ""), p(&val), has(s != nullptr) {}
-	NilOpt(const charW* s) : val(s ? s : L""), p(&val), has(s != nullptr) {}
+	NilOpt(const charW* s) : val(s ? s : _W("")), p(&val), has(s != nullptr) {}
 	NilOpt(const NilOpt& other) : val(other.val), has(other.has) {
 		p = (other.p == &other.val) ? &val : other.p;
 	}

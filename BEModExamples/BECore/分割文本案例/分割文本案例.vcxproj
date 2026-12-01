@@ -23,7 +23,7 @@
     <ProjectGuid>{0EC60679-A43F-43FE-A655-5B3E9537411E}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>分割文本案例</RootNamespace>
-    <WindowsTargetPlatformVersion>10.0.20348.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion>10.0.19041.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">

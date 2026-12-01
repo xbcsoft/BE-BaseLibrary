@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html window-frame="extended">
+<head>
+    <meta charset="UTF-8">
+    <title>SciterUI 自绘标题栏（滚动条非误触）</title>
+    <style>
+        html { background: #ffffff; }
+        body {
+            margin: 0;
+            width: *;
+            height: *;
+            overflow: hidden;
+            background: #ffffff;
+            flow: vertical;
+        }
+        button {
+            padding: 0;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+        }
+
+        /* 标题栏 */
+        #titlebar {
+            height: 30px;
+            flow: horizontal;
+            content-vertical-align: middle;
+            background: #f0f0f0;
+            border-bottom: 1px solid #ddd;
+        }
+        #titlewin {
+            margin-right: *;
+            padding-left: 10px;
+            font-size: 12px;
+            color: #333;
+        }
+        .title-btn {
+            behavior: clickable;
+            width: 38px;
+            height: 100%;
+            flow: horizontal;
+            content-horizontal-align: center;
+            content-vertical-align: middle;
+            font-size: 11px;
+            color: #555555;
+            transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease;
+        }
+        .title-btn:hover {
+            background: rgba(0, 0, 0, 0.08);
+            color: #000000;
+        }
+        .title-btn:active {
+            background: rgba(0, 0, 0, 0.16);
+            color: #000000;
+        }
+        .title-btn.btn-close:hover {
+            background: #e81123;
+            color: #ffffff;
+        }
+        .title-btn.btn-close:active {
+            background: #c70a18;
+            color: #ffffff;
+        }
+
+        /* 小滚动条样式 */
+        @set light-scrollbar {
+            .base {
+                width: 8dip;
+                background: transparent;
+            }
+            .slider {
+                background: rgba(0, 0, 0, 0.16);
+                border-radius: 4dip;
+                margin: 2dip;
+            }
+            .slider:hover { background: rgba(0, 0, 0, 0.28); }
+            .slider:active { background: rgba(0, 0, 0, 0.38); }
+            .prev, .next { display: none; }
+        }
+
+        /* 内容区 */
+        #contentwin {
+            width: *;
+            height: *;
+            padding: 16px 20px;
+            overflow-x: hidden;
+            overflow-y: scroll;
+            vertical-scrollbar: light-scrollbar;
+            font-size: 13px;
+            line-height: 1.7;
+            color: #333333;
+            user-select: text;
+            text-selection-caret-color: transparent;
+        }
+        #contentwin p {
+            margin: 0 0 6px 0;
+            user-select: text;
+            text-selection-caret-color: transparent;
+        }
+    </style>
+</head>
+
+<body>
+<div id="titlebar" role="window-caption">
+    <span id="titlewin">SciterUI 窗口（滚动条非误触）</span>
+    <button class="title-btn" role="window-minimize">—</button>
+    <button class="title-btn" role="window-maximize">☐</button>
+    <button class="title-btn btn-close" role="window-close">✕</button>
+</div>
+
+<div id="contentwin" selectable>
+    <p>DWM 原生阴影版测试文本 - 第 01 行（请拖动右侧小滚动条与四边/四角测试）</p>
+    <p>DWM 原生阴影版测试文本 - 第 02 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 03 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 04 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 05 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 06 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 07 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 08 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 09 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 10 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 11 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 12 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 13 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 14 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 15 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 16 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 17 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 18 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 19 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 20 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 21 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 22 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 23 行</p>
+    <p>DWM 原生阴影版测试文本 - 第 24 行</p>
+</div>
+</body>
+
+</html>

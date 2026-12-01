@@ -47,7 +47,6 @@ public:
 
 	void 标题_(const StrW& tit) {
 		标题 = tit;
-		//背景颜色(背景颜色_);
 		重画(nil, true);
 	}
 
@@ -85,6 +84,11 @@ public:
 	纵向对齐 纵向对齐方式;
 	bool 是否自动折行;
 
+	/**事件_反馈（消息值：#define WM_反馈 32885）
+	 * @param wParam
+	 * @param lParam
+	 * @return
+	 */
 	virtual LRESULT 事件_反馈(WPARAM wParam, LPARAM lParam) { return 0; }
 
 	LRESULT 挂接消息(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)

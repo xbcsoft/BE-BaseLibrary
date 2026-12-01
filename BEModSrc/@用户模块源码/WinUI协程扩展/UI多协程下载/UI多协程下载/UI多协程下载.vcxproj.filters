@@ -1,0 +1,60 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="源文件">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="头文件">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    </Filter>
+    <Filter Include="资源文件">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="BEBuild">
+      <UniqueIdentifier>{7bbfc82b-694b-4282-a82f-3bd5bc3bcbf4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BEBuild\协程文件读写">
+      <UniqueIdentifier>{1ec3f8e1-b414-41e1-8360-ab4940ecb3be}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BEBuild\协程WinHttp">
+      <UniqueIdentifier>{2f73efe3-545a-42f2-8c64-e03a74a9d0e8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BEBuild\BEWebCodec">
+      <UniqueIdentifier>{0b870e95-c81e-4918-b03d-988b91505a00}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="UI多协程下载.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="BEMod\协程文件读写\协程文件读写.cpp">
+      <Filter>BEBuild\协程文件读写</Filter>
+    </ClCompile>
+    <ClCompile Include="BEMod\协程WinHttp\协程WinHttp.cpp">
+      <Filter>BEBuild\协程WinHttp</Filter>
+    </ClCompile>
+    <ClCompile Include="$(BEModG)\BEWebCodec\BEWebCodec.cpp">
+      <Filter>BEBuild\BEWebCodec</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="stdafx.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="UI多协程下载.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\%40用户模块源码\WinUI协程扩展\UI多协程下载\UI多协程下载\BEMod\BEMod.h">
+      <Filter>BEBuild</Filter>
+    </ClInclude>
+    <ClInclude Include="base.hpp">
+      <Filter>头文件</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

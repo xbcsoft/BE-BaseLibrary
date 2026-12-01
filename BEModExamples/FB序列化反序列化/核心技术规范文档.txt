@@ -1,0 +1,3 @@
+本目录只是演示相对复杂的案例
+从头说起的话建议参考：
+https://wiki.xbcsoft.com/BC-FB-Standard/

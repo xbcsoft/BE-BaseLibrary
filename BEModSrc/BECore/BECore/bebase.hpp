@@ -27,7 +27,7 @@ private:
 #ifndef __PLACEMENT_NEW_INLINE
 #define __PLACEMENT_NEW_INLINE
 inline void* operator new (decltype(sizeof(0)), void* p) noexcept { return p; }
-inline void  operator delete(void*, void*) noexcept {          }
+inline void  operator delete(void*, void*) noexcept {}
 #endif
 #else
 #include <new>
@@ -49,6 +49,7 @@ using ssize_t = int;
 using ssize_t = int64;
 #endif
 #else //!_WIN32
+#include <sys/types.h>
 using charW = char16_t;
 #define _W(str) u##str
 #define _T(str) str
@@ -155,7 +156,16 @@ class function<Ret(Args...), STACK_CAP> {
 
 public:
 	function() = default;
+	function(decltype(nullptr)) noexcept {}
+	function& operator=(decltype(nullptr)) noexcept { clear(); return *this; }
 	~function() { clear(); }
+	void clear() {
+		if (m_destructor) {
+			m_destructor(m_storage);
+			m_destructor = nullptr;
+		}
+		m_invoker = nullptr;
+	}
 
 	function(const function&) = delete;
 	function& operator=(const function&) = delete;
@@ -172,36 +182,40 @@ public:
 		return *this;
 	}
 
-	void clear() {
-		if (m_destructor) {
-			m_destructor(m_storage);
-			m_destructor = nullptr;
-		}
-		m_invoker = nullptr;
-	}
-
 	template<typename F>
-	function(F f) {
-		*this = f;
+	function(F&& f) {
+		*this = be::forward<F>(f);
 	}
 
 	template<typename F>
 	function& operator=(F f) {
-		static_assert(sizeof(F) <= STACK_CAP, "Lambda too large for be::function STACK_CAP");
+		/* 为什么形参故意按值写 (F f) 而不是 (const F& f)？：
+		 * 1. 自动退化：传入普通函数名时，按值形参会自动退化为函数指针（若用引用则F是函数本体类型，会导致new F编译报错）；
+		 * 2. 左值安全：传入具名变量(fn = myCb)时，形参f自动拷贝构造一份副本，再move进m_storage，不破坏外部的myCb；
+		 * 3. 右值浅拷：传入临时Lambda(fn = [](){})或为右值引用时，形参F若有移动构造则移动造出新f，后续再move进m_storage，
+			  ——那么全程0深拷贝（若用const F&则无法move，会导致捕获的StrW等被迫深拷贝）。
+		 */
 		clear();
-		new (m_storage) F(f);
-		m_invoker = [](void* storage, Args... args) -> Ret {
-			return (*(F*)storage)(be::forward<Args>(args)...);
-		};
-		m_destructor = [](void* storage) {
-			((F*)storage)->~F();
-		};
+
+		// 尽管白易自带的基础类Bytes、StrA/W这些都是可平凡移动的但这里检测的是lambda闭包复合类但凡有指针的类都不行
+		if constexpr (sizeof(F) <= STACK_CAP && __is_trivially_copyable(F)) {
+			new (m_storage) F(be::move(f));
+			m_invoker = [](void* storage, Args... args) -> Ret {
+				return (*(F*)storage)(be::forward<Args>(args)...);
+			};
+		} else {
+			*(F**)m_storage = new F(be::move(f));
+			m_invoker = [](void* storage, Args... args) -> Ret {
+				return (**(F**)storage)(be::forward<Args>(args)...);
+			};
+			m_destructor = [](void* storage) { delete *(F**)storage; };
+		}
 		return *this;
 	}
 
 	Ret operator()(Args... args) const {
 		if (m_invoker) {
-			return m_invoker(const_cast<void*>((const void*)m_storage), be::forward<Args>(args)...);
+			return m_invoker((void*)m_storage, be::forward<Args>(args)...);
 		}
 		return Ret();
 	}
@@ -217,7 +231,6 @@ private:
 		other.m_destructor = nullptr;
 	}
 };
-
 
 } // namespace be
 

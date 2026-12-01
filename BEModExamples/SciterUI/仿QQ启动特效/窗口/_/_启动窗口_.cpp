@@ -14,7 +14,12 @@ void __启动窗口::载入(窗口* 父窗, bool 模态)
 void __启动窗口::完毕(bool 模态)
 {
 	SciterUI::参数 cs;
+#ifdef _DEBUG
 	cs.文件_html = "index.html";
+#else
+	cs.内存_zip = R::htmZip;
+#endif
+
 	cs.是否有启动动画 = true; //DWM特效会干扰我们的启动动画
 	//这里true后暂且可视为假且关闭DWM，由JS内部准备好快照表面后才主动可视为真
 	st.绑定(cs, this);

@@ -25,7 +25,12 @@ public:
 	void 置页面标题(c_StrU8 标题, c_StrU8 标题元素选择器 = "titlewin");
 
 
-	void 浏览(c_StrU8 路径);
+	/**导航当前文档页面到指定路径
+	 * @param 路径="" 如果为空则刷新本页面
+	 * @param 相对url目录=false 为false表示相对的是exe当前目录(当然也可投入绝对路径)
+	                            为true表示相对URL所在的目录（不一定是exe当前目录）
+	 */
+	void 浏览(c_StrU8 路径 = "", bool 相对url目录 = false);
 
 	SciterObj 执行JS脚本(c_StrU8 js代码);
 

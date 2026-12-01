@@ -32,6 +32,7 @@ EXPC HWND UI_Hwnd(窗口基类* ui) { return ui ? ui->窗口句柄 : NULL; }
 // 静态初始化阶段给当前模块准备字体换算所需的屏幕 DC。
 // 同时保留宿主窗口计数基线，避免临时编辑窗口销毁时发送 WM_QUIT。
 static int _VSDllSDK初始化 = []() {
+	BE_处于设计模式 = true;
 	字体::_hdc = GetDC(NULL);
 	return _g_wndCount = 1;
 }();
@@ -257,7 +258,6 @@ public:
 		cs.控制按钮 = true; cs.最小化按钮 = false; cs.最大化按钮 = false;
 		cs.Esc键关闭 = true; cs.子控件焦点导航 = true;
 		cs.图标ID = 0; cs.可视 = false;
-		cs.总在最前 = true;
 		cs.在任务栏显示 = false;
 		if (!窗口::创建(cs, NULL, false)) {
 			return false;
@@ -606,7 +606,6 @@ public:
 		cs.子控件焦点导航 = true;
 		cs.图标ID = 0;
 		cs.可视 = false;
-		cs.总在最前 = true;
 		cs.在任务栏显示 = false;
 		if (!窗口::创建(cs, NULL, false)) return false;
 		if (!模态父窗口 && _g_interWnd && _g_interWnd->窗口句柄)

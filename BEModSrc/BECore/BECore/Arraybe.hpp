@@ -1,6 +1,8 @@
 ﻿#pragma once
 #include "BytesStr.hpp"
 
+template<typename T_ELE, int STACK_CAP> class Arraybe;
+
 namespace be {
 // 利用编译器内置魔法判定可平凡拷贝以脱离 <type_traits> 头文件依赖
 // AI告诉我，无论在 MSVC、GCC 还是 Clang 下，它们检测的魔法口令均一致
@@ -13,6 +15,7 @@ template<> struct is_trivially_relocatable<Bytes> { static constexpr bool value 
 template<> struct is_trivially_relocatable<StrA> { static constexpr bool value = true; };
 template<> struct is_trivially_relocatable<StrW> { static constexpr bool value = true; };
 template<> struct is_trivially_relocatable<StrU8> { static constexpr bool value = true; };
+template<typename K> struct is_trivially_relocatable<Arraybe<K, 0>> { static constexpr bool value = true; };
 
 template<typename T>
 struct nothrow_movable {
@@ -53,7 +56,8 @@ public:
 	Arraybe(const Arraybe<ANY_ELE>& other) : Arraybe() {
 		if (other.count > capacity_) _capacity(other.count);
 		for (int i = 0; i < other.count; i++) {
-			new(&pArr[count++]) T_ELE(other.pArr[i]);
+			new (pArr + count) T_ELE(other.pArr[i]);
+			count++;
 		}
 	}
 	~Arraybe() { _destruct(); }
@@ -140,14 +144,14 @@ private:
 		}
 		if constexpr (be::nothrow_movable<T_ELE>::is) {
 			for (int i = 0; i < n; i++) {
-				new(&dest[i]) T_ELE((T_ELE&&)src[i]);
+				new (dest + i) T_ELE((T_ELE&&)src[i]);
 				src[i].~T_ELE();
 			}
 		} else {
 			int shifted = 0;
 			try {
 				for (int i = 0; i < n; i++) {
-					new(&dest[i]) T_ELE(src[i]);
+					new (dest + i) T_ELE(src[i]);
 					// 左移(内部重叠)时，即刻对源位置析构防盖且占位空洞
 					if (isInnerShift) src[i].~T_ELE();
 					shifted++;
@@ -184,14 +188,14 @@ private:
 		}
 		if constexpr (be::nothrow_movable<T_ELE>::is) {
 			for (int i = n - 1; i >= 0; i--) {
-				new(&pArr[index+offset+i]) T_ELE((T_ELE&&)pArr[index+i]);
+				new (pArr + index + offset + i) T_ELE((T_ELE&&)pArr[index+i]);
 				pArr[index+i].~T_ELE();
 			}
 		} else {
 			int shifted = 0;
 			try {
 				for (int i = n - 1; i >= 0; i--) {
-					new(&pArr[index+offset+i]) T_ELE(pArr[index+i]);
+					new (pArr + index + offset + i) T_ELE(pArr[index+i]);
 					pArr[index+i].~T_ELE();
 					shifted++;
 				}
@@ -214,7 +218,7 @@ private:
 			pArr = capacity_ ? (T_ELE*)malloc(sizeof(T_ELE)*capacity_) : NULL;
 		}
 		for (int i = 0; i < count; i++) {
-			new(&pArr[i]) T_ELE(arr.pArr[i]);
+			new (pArr + i) T_ELE(arr.pArr[i]);
 		}
 	}
 	void __copy(const Arraybe& arr) {
@@ -262,7 +266,8 @@ inline Arraybe<T_ELE, STACK_CAP>::Arraybe(std::initializer_list<T_ELE> arr,
 	// 对缓冲区地址就地拷贝构造元素
 	int i = 0;
 	for (auto& v : arr) {
-		new (&pArr[i++]) T_ELE(v);
+		new (pArr + i) T_ELE(v);
+		i++;
 	}
 }
 
@@ -289,7 +294,7 @@ inline Arraybe<T_ELE, STACK_CAP>::Arraybe(int initCount/*=0*/, int capacity/*=0*
 		capacity_ = STACK_CAP;
 		// 在栈上构造 initCount 个元素
 		for (int i = 0; i < initCount; i++) {
-			new(&pArr[i]) T_ELE();
+			new (pArr + i) T_ELE();
 		}
 	} else {
 		// 使用堆分配
@@ -333,13 +338,15 @@ template<class T_ELE, int STACK_CAP>
 inline void Arraybe<T_ELE, STACK_CAP>::push(const T_ELE& elem)
 {   //拷贝构造
 	if (count==capacity_)_capacity(capacity_+increment_);
-	new(&pArr[count++])T_ELE(elem);
+	new (pArr + count) T_ELE(elem);
+	count++;
 }
 template<typename T_ELE, int STACK_CAP>
 inline void Arraybe<T_ELE, STACK_CAP>::push(T_ELE&& elem)
 {   //移动构造
 	if (count==capacity_)_capacity(capacity_+increment_);
-	new (&pArr[count++]) T_ELE(static_cast<T_ELE&&>(elem));
+	new (pArr + count) T_ELE(static_cast<T_ELE&&>(elem));
+	count++;
 }
 
 template<typename T_ELE, int STACK_CAP>
@@ -393,7 +400,7 @@ inline bool Arraybe<T_ELE, STACK_CAP>::insert(int index, const T_ELE& elem)
 
 	try {
 		//调用拷贝构造
-		new(&pArr[index])T_ELE(elem);
+		new (pArr + index) T_ELE(elem);
 	} catch (...) {
 		//恢复无望且为避免产生空悬空洞，只能截断丢失部分(包括已成功向后移位的数据)
 		for (int i = 0; i < count - index; i++) {
@@ -426,11 +433,11 @@ inline bool Arraybe<T_ELE, STACK_CAP>::insert(int index, const T_ELE* src, int i
 	try {
 		if (deepCopy) {
 			for (int i = 0; i < insertCount; i++) {
-				new(&pArr[index + i]) T_ELE(src[i]);
+				new (pArr + index + i) T_ELE(src[i]);
 				constructed++;
 			}
 		} else {
-			memcpy(&pArr[index], src, insertCount * sizeof(T_ELE));
+			memcpy(pArr + index, src, insertCount * sizeof(T_ELE));
 			constructed = insertCount;
 		}
 	} catch (...) {
@@ -486,13 +493,13 @@ inline void Arraybe<T_ELE, STACK_CAP>::reset(int n /*= 0*/, bool retainContent /
 
 		// 3. 补齐新元素的默认构造（保留内容且扩容时构造 count..n，不保留时构造全部 0..n）
 		for (int i = (retainContent && count < n) ? count : (retainContent ? n : 0); i < n; ++i)
-			new(&pArr[i]) T_ELE();
+			new (pArr + i) T_ELE();
 		count = n;
 	} else {
 		if (retainContent) {
 			_capacity(n);
 			for (int i = count; i < n; ++i)
-				new(&pArr[i]) T_ELE(); //补齐新增成员的默认构造
+				new (pArr + i) T_ELE(); //补齐新增成员的默认构造
 			count = n;
 		} else {
 			_destruct();

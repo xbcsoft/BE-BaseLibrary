@@ -1,5 +1,5 @@
-/**@ModuleTitle: 白菜通信封包
-*  @version:     1.0
+﻿/**@ModuleTitle: 白菜通信封包
+*  @version:     beta2.0
 *  @platform:    win32(x86|x64)
 *  @compiler:    source
 *  @author:
@@ -63,32 +63,86 @@ T& gFBpo(byte* dat, int i)
 	return _o;
 }
 
-template<typename T> BR __FB__(const T& a) { return BR(&a, sizeof(T)); }
-BR __FB__(const char* a) { return BR(a); }
-BR __FB__(const charW* a) { return BR(a); }
-BR __FB__(const StrA& a) { return BR(a.bytes.buf, a.bytes.size); }
-BR __FB__(const StrW& a) { return BR(a.bytes.buf, a.bytes.size); }
-BR __FB__(const Bytes& a) { return BR(a.buf, a.size); }
+Bytes __FB__(const char* a) { return BR(a); }
+Bytes __FB__(const charW* a) { return BR(a); }
+Bytes __FB__(const StrA& a) { return Bytes(a.bytes.buf, BRef, a.bytes.size); }
+Bytes __FB__(const StrW& a) { return Bytes(a.bytes.buf, BRef, a.bytes.size); }
+Bytes __FB__(const Bytes& a) { return Bytes(a.buf, BRef, a.size); }
+
+namespace be {
+
+struct _NoFB {};
+template<typename T> _NoFB __FB__(const T&);
+
+//这里是提升重载决议优先于下面的...
+template<typename T>
+auto _test_fb(int) -> decltype(__FB__(*(const be::remove_cv<T>*)nullptr));
+
+template<typename T> _NoFB _test_fb(...);
 
 template<typename T>
-constexpr bool fb_is_var_len = be::sames<be::remove_cv<T>, Bytes, StrA, StrW, StrU8, StrX>
-|| be::is_Arraybe<be::remove_cv<T>>;
+constexpr bool has__FB__ = (!be::same<decltype(_test_fb<T>(0)), _NoFB>)
+|| be::sames<be::remove_cv<T>, Bytes, StrA, StrW, StrU8, StrX>
+|| be::is_Arraybe<be::remove_cv<T>>; //这里必须去cv
 
-template<typename T> Bytes build_FBPart(const T& a);
+}
+
+template<class T> Bytes _FB_Array(const Arraybe<T>& aa);
+
+template<typename T>
+Bytes build_FBPart(const T& a) {
+	//这里本身就是const引用限定无需去cv（引用在用的时候已经不是引用类型）
+	if constexpr (be::is_Arraybe<T>) {
+		return _FB_Array(a);
+	} else if constexpr (be::has__FB__<T>) {
+		return __FB__(a);
+	} else {
+		return Bytes(&a, BRef, sizeof(T));
+	}
+}
+
+template<typename T>
+constexpr byte _FB_array_type() {
+	using U = be::remove_cv<T>;
+	if constexpr (be::sames<U, StrA, StrW, StrU8, StrX, char*, charW*>) {
+		return 's';
+	} else if constexpr (be::same<U, float>) {
+		return 'f';
+	} else if constexpr (be::same<U, double>) {
+		return 'd';
+	} else if constexpr (be::same<U, char>) {
+		return (byte)-1;
+	} else if constexpr (be::same<U, short>) {
+		return (byte)-2;
+	} else if constexpr (be::same<U, int>) {
+		return (byte)-4;
+	} else if constexpr (be::same<U, int64> || be::same<U, long long>) {
+		return (byte)-8;
+	} else if constexpr (be::same<U, uchar> || be::same<U, bool>) {
+		return 1;
+	} else if constexpr (be::same<U, ushort>) {
+		return 2;
+	} else if constexpr (be::same<U, uint>) {
+		return 4;
+	} else if constexpr (be::has__FB__<U>) {
+		return 'b';
+	} else {
+		return (byte)sizeof(U);
+	}
+}
 
 template<class T>
 Bytes _FB_Array(const Arraybe<T>& aa)
 {
 	int n = aa.count;
-	if constexpr (fb_is_var_len<T>) {
-		byte type = be::same<T, Bytes> ? 'b' : 's';
+	byte type = _FB_array_type<T>();
+	if constexpr (be::has__FB__<T>) {
 		Arraybe<Bytes> parts;
 		for (int i = 0; i < n; i++) {
 			parts.push(build_FBPart(aa[i]));
 		}
 		int k = (n + 2) * 4, m = k;
-		Bytes out(m);
-		byte* p = out.buf;
+		Bytes out(m); byte* p = out.buf;
 		*((int*)p) = n;
 		for (int i = 0; i < n; i++) {
 			p += 4; *((int*)p) = m;
@@ -105,26 +159,15 @@ Bytes _FB_Array(const Arraybe<T>& aa)
 		return out;
 	} else {
 		int m = 4 + n * sizeof(T) + 1;
-		Bytes out(m);
-		byte* p = out.buf;
+		Bytes out(m); byte* p = out.buf;
 		*((int*)p) = n;
 		p += 4;
 		for (int i = 0; i < n; i++) {
 			*(T*)p = aa[i];
 			p += sizeof(T);
 		}
-		*p = (byte)sizeof(T);
+		*p = type;
 		return out;
-	}
-}
-
-template<typename T>
-Bytes build_FBPart(const T& a) {
-	if constexpr (be::is_Arraybe<T>) {
-		return _FB_Array(a);
-	} else {
-		BR br = __FB__(a);
-		return Bytes(br.p, BRef, br.size);
 	}
 }
 
@@ -163,39 +206,34 @@ Bytes FB(const T&... aa)
 
 /*deFB解包提取*/
 template<typename T>
-void _deFB_get(byte* dat, int i, T& out) {
-	out = *(T*)gFB_p(dat, i);
+void __deFB__(BR b, T& out) {
+	if (b.p) out = *(T*)b.p;
 }
 
-void _deFB_get(byte* dat, int i, StrA& out) {
-	size_t sz = 0;
-	byte* p = gFB_p(dat, i, sz);
-	out = ToStr(BR(p, sz));
+void __deFB__(BR b, StrA& out) {
+	out = ToStr(b);
 }
 
-void _deFB_get(byte* dat, int i, StrW& out) {
-	size_t sz = 0;
-	byte* p = gFB_p(dat, i, sz);
-	out = ToStr<W>(BR(p, sz));
+void __deFB__(BR b, StrW& out) {
+	out = ToStr<W>(b);
 }
 
-void _deFB_get(byte* dat, int i, Bytes& out) {
-	size_t sz = 0;
-	byte* p = gFB_p(dat, i, sz);
-	out = Bytes(p, sz);
+void __deFB__(BR b, Bytes& out) {
+	out = Bytes(b.p, b.size);
 }
 
 template<class T>
-void _deFB_get(byte* dat, int i, Arraybe<T>& out) {
-	size_t sz = 0;
-	byte* p = gFB_p(dat, i, sz);
-	if (sz < 4) return;
+void __deFB__(BR b, Arraybe<T>& out) {
+	if (b.size < 4 || !b.p) return;
+	byte* p = (byte*)b.p;
 	int count = *(int*)p;
 	out = Arraybe<T>();
-	if constexpr (fb_is_var_len<T>) {
+	if constexpr (be::has__FB__<T>) {
 		for (int j = 0; j < count; j++) {
 			T item;
-			_deFB_get(p, j, item);
+			size_t sz = 0;
+			byte* item_p = gFB_p(p, j, sz);
+			__deFB__(BR(item_p, sz), item);
 			out.push(item);
 		}
 	} else {
@@ -208,11 +246,12 @@ void _deFB_get(byte* dat, int i, Arraybe<T>& out) {
 	}
 }
 
-void _deFB_impl(byte* dat, int i) {}
+void _deFB_impl(byte* dat, int i) {} //递归终止
 
 template<typename T, typename... Args>
 void _deFB_impl(byte* dat, int i, T& first, Args&... rest) {
-	_deFB_get(dat, i, first);
+	BR br; br.p = gFB_p(dat, i, br.size);
+	__deFB__(br, first);
 	_deFB_impl(dat, i + 1, rest...);
 }
 
@@ -224,4 +263,9 @@ void deFB(byte* dat, Args&... args) {
 template<typename... Args>
 void deFB(const Bytes& fbData, Args&... args) {
 	if (fbData.buf) _deFB_impl(fbData.buf, 0, args...);
+}
+
+template<typename... Args>
+void deFB(BR b, Args&... args) {
+	if (b.p) _deFB_impl((byte*)b.p, 0, args...);
 }

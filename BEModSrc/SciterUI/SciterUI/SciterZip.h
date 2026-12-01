@@ -107,13 +107,13 @@ class SciterZip
 public:
 	~SciterZip();
 
-	bool 打开(Bytes& 内存数据);
+	bool 打开(c_Bytes 内存数据, bool 内存可修改 = true);
 
 	void 关闭();
 
 	bool 是否已打开() const;
 
-	Bytes 读取成员(c_StrU8 相对路径);
+	Bytes 读取成员(c_StrU8 相对路径, bool 是否从文件读取 = false);
 
 	static Bytes& _修复(Bytes& 数据);
 

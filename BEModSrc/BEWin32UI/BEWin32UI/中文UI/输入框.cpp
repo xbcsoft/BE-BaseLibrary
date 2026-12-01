@@ -22,7 +22,7 @@ struct 确认按钮类 : 按钮
 	bool* p确认Clicked;
 	窗口* p窗口;
 
-	virtual void 事件_被单击() override
+	void 事件_被单击() override
 	{
 		if (p输入编辑框 && p输入结果) {
 			*p输入结果 = p输入编辑框->_取内容();
@@ -42,7 +42,7 @@ struct 取消按钮类 : 按钮
 	bool* p确认Clicked;
 	窗口* p窗口;
 
-	virtual void 事件_被单击() override
+	void 事件_被单击() override
 	{
 		if (p确认Clicked) {
 			*p确认Clicked = false;
@@ -102,7 +102,7 @@ public:
 		cs.位置 = 窗口位置::居中;
 		cs.子控件焦点导航 = true; // 启用子控件焦点导航以支持 Tab 键
 		cs.图标ID = 0;           // 设置为0使LoadImage加载失败，从而让大/小图标句柄保持为NULL
-		cs.类名 = L"BEInputBoxWindow"; // 注册独立且无图标的窗口类，使标题栏不置备/不显示图标
+		cs.类名 = L"BEInputBox"; // 注册独立且无图标的窗口类，使标题栏不置备/不显示图标
 
 		窗口::创建(cs, 父窗, 模态);
 
@@ -177,14 +177,14 @@ public:
 		窗口::完毕(模态);
 	}
 
-	virtual void 事件_创建完毕() override
+	void 事件_创建完毕() override
 	{
 		_输入编辑框.获取焦点();
 		// 选中所有文本，方便用户直接修改
 		_输入编辑框.置被选择字符数(-1, 0);
 	}
 
-	virtual void 事件_快捷键(WORD cmdID) override
+	void 事件_快捷键(WORD cmdID) override
 	{
 		if (cmdID == 快捷键_取ID(VK_RETURN)) {
 			_确认按钮.事件_被单击();

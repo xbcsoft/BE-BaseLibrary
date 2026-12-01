@@ -1,7 +1,8 @@
-#include "stdafx.h"
-#include <shobjidl.h>
+﻿#include "stdafx.h"
 #include "其他系统操作.h"
-#include "环境存取.h"
+#pragma region BE_IGNORE
+#include <shlobj.h>
+#pragma endregion
 
 class EXP 文件对话框
 {

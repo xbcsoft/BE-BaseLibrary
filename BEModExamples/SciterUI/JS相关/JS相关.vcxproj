@@ -215,10 +215,12 @@
     <ClCompile Include="窗口\窗口00_JS基础.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">false</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="BEMod\协程WinHttp\协程WinHttp.cpp" />
     <ClCompile Include="窗口\窗口02_JS异步协程.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="BEMod\BEMod.h" />
+    <ClInclude Include="BEMod\协程WinHttp\协程WinHttp.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="stdafx.h" />
   </ItemGroup>

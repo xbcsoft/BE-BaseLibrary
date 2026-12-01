@@ -8,7 +8,6 @@
 *  @description: 实现了窗口及控件的文件拖放注册与卸载。
 */
 #include "stdafx.h"
-#include <shellapi.h>
 
 // 内部使用的属性名
 #define PROP_OLDWNDPROC L"BE_DragDrop_OldWndProc"
@@ -16,7 +15,7 @@
 #define PROP_OLDEXSTYLE L"BE_DragDrop_OldExStyle"
 
 // 以换行符"\r\n"进行分割
-typedef void (CALLBACK* 文件拖放回调)(const wchar_t* 文件列表);
+using 文件拖放回调 = be::function<void(const wchar_t* 文件列表)>;
 
 // 内部函数声明
 

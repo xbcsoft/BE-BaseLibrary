@@ -128,8 +128,8 @@ StrX 读配置项(c_StrX 配置文件名, c_StrX 节名称, c_StrX 配置项名�
  * @param 欲写入值<可空> 如果参数值被省略(nil)，则删除所指定配置项。
  * @return 成功返回真，失败返回假。
  */
-bool 写配置项(c_StrX 配置文件名, c_StrX 节名称, NilOpt<c_StrX> 配置项名称 = nil,
-	NilOpt<c_StrX> 欲写入值 = nil);
+bool 写配置项(c_StrX 配置文件名, c_StrX 节名称, 可空<c_StrX> 配置项名称 = nil,
+	可空<c_StrX> 欲写入值 = nil);
 
 /**取配置节名
  * @param 配置文件名

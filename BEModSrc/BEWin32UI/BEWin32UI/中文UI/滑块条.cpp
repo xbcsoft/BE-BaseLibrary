@@ -1,4 +1,4 @@
-﻿#include "控件类.h"
+#include "控件类.h"
 
 定义_枚举型(滑块条方向, int, 横向 = TBS_HORZ, 纵向 = TBS_VERT);
 定义_枚举型(滑块条刻度类型, int, 下_右 = TBS_BOTTOM, 上_左 = TBS_TOP, 两端 = TBS_BOTH, 无刻度 = TBS_NOTICKS);
@@ -34,16 +34,16 @@ public:
 		最大位置 = cs.最大位置;
 		位置 = cs.位置;
 
-		// 不使用 TBS_TRANSPARENTBKGND。该样式会让 TrackBar 自己走主题透明背景链，
-		// 在设计器/父窗口被遮挡后容易留下未刷新的黑底。背景统一由 WM_ERASEBKGND
-		// 显式向白易父容器取，这样设计态和运行态行为一致。
-		DWORD style = _窗口风格 | (int)方向 | (int)刻度类型 | TBS_TRANSPARENTBKGND | TBS_AUTOTICKS;
+		DWORD style = _窗口风格 | (int)方向 | (int)刻度类型 | TBS_AUTOTICKS;
+		if (!BE_处于设计模式) style |= TBS_TRANSPARENTBKGND;
 		if (允许选择) style |= TBS_ENABLESELRANGE;
 
 		窗口句柄 = CreateWindowExW(0, TRACKBAR_CLASSW, L"", style,
 			dpi(左边), dpi(顶边), dpi(宽度), dpi(高度), 父窗口句柄,
 			(HMENU)this, g_hInst, NULL);
 		if (!窗口句柄) return false;
+
+		控件类::_子类化();
 
 		SendMessageW(窗口句柄, TBM_SETRANGEMIN, FALSE, 最小位置);
 		SendMessageW(窗口句柄, TBM_SETRANGEMAX, TRUE, 最大位置);
@@ -55,7 +55,6 @@ public:
 		SendMessageW(窗口句柄, TBM_SETLINESIZE, 0, 行改变值);
 		SendMessageW(窗口句柄, TBM_SETPOS, TRUE, 位置);
 
-		控件类::_子类化();
 		return true;
 	}
 
@@ -132,15 +131,21 @@ public:
 	virtual LRESULT 挂接消息(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 		switch (msg) {
 		case WM_PAINT: {
-			// 完全沿用选择框/单选框的透明背景链：
+			if (BE_处于设计模式) {
+				// 设计器初次创建控件时根窗口处于隐藏状态（SW_HIDE），TrackBar 的 TBResize
+				// 会在 !IsWindowVisible 时提前退出但又把内部脏标记清零，导致窗口显示后首次
+				// WM_PAINT 不绘制滑块与通道。这里用 wParam=FALSE 重新置上 TBF_INVALID 脏标记。
+				SendMessageW(hwnd, TBM_SETRANGEMAX, FALSE, 最大位置);
+				break;
+			}
+			// 运行态：完全沿用选择框/单选框的透明背景链：
 			// 先告诉父容器当前是谁在请求背景，再直接让原生 TrackBar 窗口过程完成绘制。
 			SetPropW(GetParent(hwnd), L"BE_PAINT_CLIENT", hwnd);
 			return CallWindowProcW((WNDPROC)_原窗口过程, hwnd, msg, wParam, lParam);
 		}
 		case BE_REFLECT + WM_PRINTCLIENT:
-			// 告诉父容器不要走默认背景，而是调用父窗口自己的 WM_ERASEBKGND，
-			// 这与选择框/单选框的透明背景链路一致。
-			return -1;
+			if (!BE_处于设计模式) return -1;
+			break;
 		case BE_REFLECT + WM_HSCROLL:
 		case BE_REFLECT + WM_VSCROLL: {
 			位置 = SendMessageW(窗口句柄, TBM_GETPOS, 0, 0);

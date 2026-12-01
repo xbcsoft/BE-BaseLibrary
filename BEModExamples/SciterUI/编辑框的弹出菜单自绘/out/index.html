@@ -14,10 +14,9 @@
             outline: none;
             box-shadow: none;
             text-selection-background-color: #83158f;
-            text-selection-color: white;
         }
         input:focus, textarea:focus { border-color: #bbb; outline: none; box-shadow: none; }
-        input { height: 30px; margin-bottom: 12px; }
+        input { box-sizing: border-box; height: 30px; padding: 0 8px; margin-bottom: 12px; }
         textarea { height: 120px; }
         #qq-editor-frame {
             display: block;
@@ -203,7 +202,13 @@
                 clearTextSelection(activeTextContextTarget);
             }
         });
+        // 阻止 <popup> 内的 mousedown 向上冒泡到锚点元素（复刻为按钮 anchor.popup() 时可防止锚点误判再次点击而提前关窗）
+        menu.addEventListener("mousedown", function (evt) {
+            evt.stopPropagation();
+        });
+        // Sciter <popup> 菜单项不建议挂 behavior: clickable + click，统一在 popup 上监听 mouseup 并排除右键抬起
         menu.addEventListener("mouseup", function (evt) {
+            if (evt.button === 2) return;
             var item = evt.target.closest(".context-command-item");
             if (!item) return;
             evt.preventDefault();

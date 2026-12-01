@@ -16,19 +16,39 @@ extern ISciterAPI* g_sapi;
 extern HMODULE g_sciterModule;
 extern POINT g_sciterMaximizedMargin;
 
-// 修改版 Sciter DLL 中预留的可写光标仲裁标志（x86/x64 各自固定 RVA）。
-#ifdef _WIN64
-static constexpr SIZE_T SCITER_CURSOR_SUPPRESS_FLAG_RVA = 0x7CF7F8;
-#else
-static constexpr SIZE_T SCITER_CURSOR_SUPPRESS_FLAG_RVA = 0x5F57F0;
-#endif
+
+
+//#ifdef _WIN64
+//#define _SCITER_DLL_PATH LR"(C:\Users\admin\AppData\Local\Temp\be\sciter64_5.0.3.15_fix.dll)"
+//#else
+//#define _SCITER_DLL_PATH LR"(C:\Users\admin\AppData\Local\Temp\be\sciter_5.0.3.15_fix.dll)"
+//#endif
 
 class SciterUI
 {
 public:
-	/**仅需在全局初始化一次
+	/**全局初始化
+	 * @param 使用DLL路径=NULL 要使用此参数必须开启模板：使用本地DLL=true
 	 */
-	static void 全局初始化();
+	template<class T = void>
+	static void 全局初始化() {
+		if (!g_sapi) {
+#ifdef _SCITER_DLL_PATH
+			g_sciterModule = LoadLibraryW(_SCITER_DLL_PATH);
+#else
+#ifdef _WIN64
+			Bytes dll = DLL::sciter64;
+			StrA s_dll = "be\\sciter64_5.0.3.15_x.dll";
+#else
+			Bytes dll = DLL::sciter;
+			StrA s_dll = "be\\sciter_5.0.3.15_x.dll";
+#endif
+			g_sciterModule = NTCps::加载DLL(dll, s_dll, true);
+#endif
+			__初始化();
+		}
+	}
+	static void __初始化();
 
 	struct 引擎参数
 	{
@@ -59,7 +79,22 @@ public:
 	int _shadowMargin = 0;
 	int _shadowMarginR = 0;
 	bool _isTransparentFrame = false; // 是否声明了由 HTML 完整接管非客户区的自绘框架
+	bool _isExtendedFrame = false; // 是否声明了 window-frame="extended" 扩展框架
 	bool _isDragging = false; // 是否正在被拖动或改变大小
+	bool _dragIsMove = false;
+	bool _dragFromMaximized = false;
+	bool _dragRestoreAdjusted = false;
+	int _dragRestoreShiftX = 0;
+	int _dragRestoreShiftY = 0;
+	// -1: 尚未同步；0: 普通窗口；1: 最大化。避免拖拽拉伸期间
+	// 重复写入 html[window-maximized] 属性。
+	int _windowMaximizedState = -1;
+	bool _pendingMaximizedSync = false;
+	bool _needMaxAttrSync = false;
+	bool _tempBorderCleared = false;
+	bool _app317Queued = false;
+
+	void _同步最大化属性(bool syncRoot, bool syncButton);
 
 	~SciterUI();
 
@@ -101,7 +136,7 @@ public:
 
 	int 资源返回(LPSCN_LOAD_DATA pld, c_StrA 数据, int 返回码 = LOAD_OK);
 
-	void 绑定(const 参数& cs, 窗口* 宿主窗口);
+	void 绑定(const 引擎参数& cs, 窗口* 宿主窗口);
 
 	void 支持DWM动效(bool is);
 
@@ -117,11 +152,17 @@ public:
 	void _支持Win32子控件();
 
 	void _设置BodyMargin(HELEMENT root, LPCWSTR marginStr);
-private:
-	SciterZip _zip;
+
 	static void _设置Sciter内部光标屏蔽(bool enabled);
 
 	static bool _允许窗口边缘拉伸(HWND targetHwnd);
+
+	static bool _应用拉伸光标(char hit, UINT* sciterCursorId = nullptr);
+
+	可空<char> _查询自定义拉伸命中(POINT screenPoint, char* defaultEdgeHit = nullptr);
+	SciterZip zip;
+
+private:
 
 	static HELEMENT _查找文本编辑框(HELEMENT target);
 
@@ -134,6 +175,12 @@ private:
 	// 重复改写 DOM 样式并导致透明窗口表面重建。
 	int _shadowLayoutState = -1;
 
+	static int _计算贴靠阴影布局状态(int w, int h, HMONITOR hMon);
+
+	void _重置拖拽状态(bool isDragging = false, bool isMove = false, bool fromMaximized = false);
+
+	void _调整最大化拖拽还原位置(WINDOWPOS* wp);
+
 	bool _应用阴影布局状态(int newLayoutState, BOOL forceRender);
 
 	// Sciter原版的鼠标滚轮存在滚动中途产生僵硬问题，我们这里接管滚动让其丝滑运行
@@ -141,4 +188,23 @@ private:
 
 	// 按当前鼠标位置查询用户定义的原生拉伸区，并强制对应光标。
 	bool _强制自定义拉伸光标(UINT* sciterCursorId);
+
+	static bool _读取Sciter页面背景色(HWND hwnd, COLORREF& outColor);
+
+	HWND _tooltipHwnd = NULL;
+	HELEMENT _hoverTitleEl = NULL;
+	POINT _hoverClientPt = { -1, -1 };
+	bool _hoverTimerActive = false;
+	bool _tooltipVisible = false;
+	bool _mouseLeaveTracked = false;
+
+	static HELEMENT _查找标题提示元素(HWND targetHwnd, POINT clientPt, wchar_t* outBuf, size_t outCap);
+
+	void _隐藏悬停提示(bool killTimer = true);
+
+	void _重置悬停提示计时(POINT clientPt);
+
+	void _弹出悬停提示();
+
+	void _销毁悬停提示();
 };

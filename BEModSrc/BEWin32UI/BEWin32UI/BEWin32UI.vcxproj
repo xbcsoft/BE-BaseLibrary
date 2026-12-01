@@ -518,7 +518,9 @@
     <ClInclude Include="中文UI\多夹接口.h" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="BEWin32UI.rc" />
+    <ResourceCompile Include="BEWin32UI.rc">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+    </ResourceCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

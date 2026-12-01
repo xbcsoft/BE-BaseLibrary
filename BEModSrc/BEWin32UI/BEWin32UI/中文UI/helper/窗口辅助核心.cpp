@@ -140,7 +140,7 @@ WindowAccel::~WindowAccel()
 
 /**即时处理白易特制的Windows线程消息队列直到为空
  */
-void 处理事件();
+bool 处理事件();
 int TCP客户端::接收ep(void* 接收buf, int 将接收大小, int 超时值)
 {
 	if (!接收buf || 将接收大小 <= 0) return -1;
@@ -190,7 +190,7 @@ void 延迟(int 欲等待的毫秒) {
 
 /**此方法为同步判断，需配合在WM_KEYDOWN消息中即时使用
  * @param 控制键 VK_CONTROL(不区分左右),VK_LCONTROL,VK_RCONTROL(左/右Ctrl)
-   - VK_SHIFT(不区分左右),VK_LSHIFT,VK_RSHIFT(左/极Ctrl)
+   - VK_SHIFT(不区分左右),VK_LSHIFT,VK_RSHIFT(左/右Shift)
    - VK_MENU(这个其实是Alt,不区分左右),VK_LMENU,VK_RMENU(左/右Alt)
  * @return
  */

@@ -1,449 +1,297 @@
 # Sciter HTML 兼容性及移植避坑指南
 
-本指南总结了将常规浏览器 HTML5/CSS3 页面移植到 Sciter UI 时遇到的关键兼容性差异，并以 Sciter 5.0.3.15 下已经验证的界面为基准给出推荐写法。
+本指南基于当前项目搭载的 SciterUI 引擎实测验证，仅收录**经实测确认存在兼容性差异或渲染缺陷**的条目。
 
-## 一、自绘窗口标准
+## 目录与速查索引
 
-> 推荐标杆完整UI皮肤案例：`$(BEInstall)\BEModExamples\SciterUI\MahApps.Metro` （含其中的`@可复用组件拆分`）
->
-> 若不自绘标题栏和边框外观，可参考 `$(BEInstall)\__demoTemplates\BE-SciterUI(原生外观)\__demo\out\index.html`。
+- **[一、自绘窗口标准案例](#一自绘窗口标准)**
+- **[二、实测确认的兼容性问题与规范](#二实测确认的兼容性问题与规范)**
+  1. **[布局系统：`display: flex` 不生效与 `width: 100%` 挤压陷阱](#1-布局系统display-flex-不生效与-width-100-挤压陷阱)** — 标准 Flexbox 不生效需改用 `flow` + `border-spacing`；同行内 `width: 100%` 会将兄弟标签挤成单字竖排，应改用 `width: 1*`。
+  2. **[滑块控件：`input[type="range"]` 不支持与 `hslider` 端点溢出](#2-滑块控件inputtyperange-不支持与-hslider-端点溢出)** — 滑块必须使用 `<input type="hslider">` + `> button`，并预留半个滑块宽度的左右 `margin` 防两端溢出。
+  3. **[鼠标穿透：`pointer-events: none` 不支持与绝对定位遮挡](#3-鼠标穿透pointer-events-none-不支持与绝对定位遮挡)** — 覆盖层设置 `pointer-events: none` 仍会吞掉下方按钮点击；弹性父容器内绝对定位铺满需用 `left/right/top/bottom: 0`。
+  4. **[输入框与下拉框文本对齐：严禁对原生 `<input>` / `<select>` 设置 `flow: horizontal`](#4-输入框与下拉框文本对齐严禁对原生-input--select-设置-flow-horizontal)** — 原生 `<input>` 加 `flow: horizontal` 会导致文字彻底消失变白框，`<select>` 会挤掉下拉箭头。
+  5. **[CSS3 滤镜：`filter: brightness()` 参数语义与标准浏览器不同（易变纯白块）](#5-css3-滤镜filter-brightness-参数语义与标准浏览器不同易变纯白块)** — `brightness(val)` 在 Sciter 中为加性白色偏移（`0` 为原色，`>=1.0` 直接过曝成纯白块，`0.4` 反而泛白）。
+  6. **[原生 `<button>` 默认内边距与居中写法](#6-原生-button-默认内边距与居中写法)** — 内核已内置 `box-sizing: border-box; padding-inline: 6px;` 对齐 Chrome，窄按钮/图标按钮需显式重置 `padding: 0`。
+  7. **[进度条填充消失真相：空 `div` 子元素 `height: 100%` 高度塌陷为 `0`（切勿误用 `65%%`）](#7-进度条填充消失真相空-div-子元素-height-100-高度塌陷为-0切勿误用-65)** — 空子 `div` 的 `height: 100%` 会塌陷为 `0px`，应改用 `height: *`；单子节点切勿用 `65%%`（会独占 100% 宽度）。
+  8. **[视口单位与网格布局：`100vw` 溢出阴影区、`display: grid` 不支持](#8-视口单位与网格布局100vw-溢出阴影区display-grid-不支持)** — `100vw` 含外围阴影边距会冲出 `body`；`display: grid` 完全不支持。
+  9. **[弹性卡片高度塌陷陷阱：无显式高度的 `flow: horizontal` 子项慎用 `overflow: hidden`](#9-弹性卡片高度塌陷陷阱无显式高度的-flow-horizontal-子项慎用-overflow-hidden)** — 未设 `height` 的横向弹性卡片设 `overflow: hidden` 会导致内容高度塌陷为 `0px`，应改用 `overflow-x: hidden`。
+  10. **[弹出层与下拉菜单：使用 `<popup>` 突破裁剪并与触发按钮解绑](#10-弹出层与下拉菜单使用-popup-突破裁剪并与触发按钮解绑)** — 普通 `absolute` 无法逃逸 `overflow: hidden`；`<popup>` 应置于 `<button>` 外部平级定义。
+  11. **[复选框与单选框：标准 `radial-gradient(circle, ...)` 不生效，推荐显式 DOM 节点绘制](#11-复选框与单选框标准-radial-gradientcircle--不生效推荐显式-dom-节点绘制)** — `radial-gradient(circle, ...)` 语法不兼容，推荐使用隐藏 `<input>` 配合显式 `<span>` 节点绘制。
+  12. **[自定义滚动条：`::-webkit-scrollbar` 不支持，需使用 `@set`](#12-自定义滚动条-webkit-scrollbar-不支持需使用-set)** — 使用 `@set` 定义 `.base` 与 `.slider` 并通过 `vertical-scrollbar` 挂载。
+  13. **[DOM `insertBefore`：参照节点非直接一级子节点时静默退化为 `appendChild`](#13-dom-insertbefore参照节点非直接一级子节点时静默退化为-appendchild)** — 参照节点不是直接子节点时不抛错而是追加到末尾。
+  14. **[CSS 数学函数：支持 `calc()`，但不支持 `clamp()` / `min()` / `max()`](#14-css-数学函数支持-calc但不支持-clamp--min--max)** — `calc()` 正常可用，`clamp()`、`min()`、`max()` 会被解析器丢弃。
+  15. **[文本节点划选复制：CSS `user-select: text` 无效，需使用 `selectable`](#15-文本节点划选复制css-user-select-text-无效需使用-selectable)** — 为需框选复制的元素添加 HTML `selectable` 属性或 `behavior: selectable`。
+  16. **[容器内水平居中：`justify-content: center` 无效，需用弹簧边距 `*` 或 `content-horizontal-align`](#16-容器内水平居中justify-content-center-无效需用弹簧边距--或-content-horizontal-align)** — 使用 `margin: 0 *;` 或 `content-horizontal-align: center;`。
+  17. **[`selectable` 文本右键菜单坐标：`contextmenu` 坐标归零且 `Window.this.cursorPos` 不存在](#17-selectable-文本右键菜单坐标contextmenu-坐标归零且-windowthiscursorpos-不存在)** — 在 `mousedown`（`e.button === 2`）阶段缓存 `e.clientX / e.clientY` 供 `contextmenu` 使用。
+  18. **[自适应最大宽度居中陷阱：`width: *` 与 `margin: 0 *` 同时设置会被压缩为 `1/3` 宽度](#18-自适应最大宽度居中陷阱width--与-margin-0--同时设置会被压缩为-13-宽度)** — `width: 1*` 与左右 `margin: 1*` 会三等分父容器宽度；应改在父容器设 `content-horizontal-align: center;`，子容器仅写 `width: *; max-width: 680px;`。
+  19. **[横向弹性行内单行省略号消失：`flow: horizontal` 子项写 `overflow: hidden` 导致文字高度塌陷为 `0`](#19-横向弹性行内单行省略号消失flow-horizontal-子项写-overflow-hidden-导致文字高度塌陷为-0)** — 单行省略文本（`text-overflow: ellipsis`）在 `flow: horizontal` 内不能裸写 `overflow: hidden`，应改用 `overflow-x: hidden`。
+  20. **[粗体下 Unicode 几何符号变缺字方框 `▯` 与 Emoji 单色退化](#20-粗体下-unicode-几何符号变缺字方框--与-emoji-单色退化)** — `font-weight: 600` 下 `▾` 等符号会变乱码方框 `▯`，Emoji 会退化为老旧黑白字形；箭头需重置 `font-weight: normal`，图标推荐统一用内联 `<svg>`。
+  21. **[中英文混排行内胶囊标签（`inline-block`）基线偏下坠出](#21-中英文混排行内胶囊标签inline-block基线偏下坠出)** — 段落内嵌的 `display: inline-block` 徽章默认按 `baseline` 对齐会下坠，需显式加 `vertical-align: middle;`。
+  22. **[鼠标按键编码差异：左键 `e.button` 为 `1`（非标准 `0`）与窄轨拖拽捕获](#22-鼠标按键编码差异左键-ebutton-为-1非标准-0与窄轨拖拽捕获)** — Sciter 中 `MAIN_MOUSE_BUTTON = 1`，左键点击/拖拽写 `e.button !== 0` 会静默失效；窄轨拖拽应使用 `el.state.capture("strict")` 并辅以 `document` 监听兜底。
+  23. **[JS/CSS 缺失特性：`performance` 未定义、`::placeholder` 不被识别及 `:empty` 误命中 `<input>`](#23-jscss-缺失特性performance-未定义placeholder-不被识别及-empty-误命中-input)** — Sciter QuickJS 无 `window.performance`（需改用 `Date.now()`）；CSS 写 `::placeholder` 会触发 `unrecognized css selector` 报错，且 `:empty` 会无条件命中无子节点的 `<input>`。
+- **[附录零（AI 模型必看）：强制避坑与窗口架构规范](#附录零ai-模型必看强制避坑与窗口架构规范)** ⭐ **所有 AI 编写/重构 SciterUI 页面前必读**
+  1. **[多页切换隐藏规范：淘汰“四合一”，强制 `display: none` + `offsetHeight` / `flow: stack`](#必看-1多页切换隐藏规范淘汰四合一强制-display-none--offsetheight--flow-stack)**
+  2. **[`window-frame="extended"`（DWM 阴影模式）外壳、最大化防闪烁与边框规范](#必看-2window-frameextendeddwm-阴影模式外壳最大化防闪烁与边框规范)**
+  3. **[AI 编码自检红线清单（高频易错特性速查）](#必看-3ai-编码自检红线清单高频易错特性速查)**
+- **[附录一：标准可复用自绘组件实现（精简版参考）](#附录一标准可复用自绘组件实现实测精简版)**
+  1. **[选择框与单选框（`.gui-check`）：圆角锯齿成因与 `box-shadow` 微羽化抗锯齿方案](#1-选择框与单选框gui-check圆角锯齿成因与-box-shadow-微羽化抗锯齿方案)**
+  2. **[开关按钮与组合按钮组（`.gui-switch` & `.metro-btn-group`）](#2-开关按钮与组合按钮组gui-switch--metro-btn-group)**
+  3. **[编辑框防失焦右键菜单（`#textContextMenu`）](#3-编辑框防失焦右键菜单textcontextmenu)**
+  4. **[自绘下拉框与可编辑组合下拉框（`.metro-select` & `.metro-combobox`）](#4-自绘下拉框与可编辑组合下拉框metro-select--metro-combobox)**
+  5. **[自绘 DOM 滑块条（`.custom-slider`）](#5-自绘-dom-滑块条custom-slider)**
+  6. **[线性进度条与 SVG 矢量环形进度条（`.metro-progress` & `.progress-ring`）](#6-线性进度条与-svg-矢量环形进度条metro-progress--progress-ring)**
+  7. **[选项卡面板（`.metro-tabs`）](#7-选项卡面板metro-tabs)**
+  8. **[模态对话框遮罩层（`.metro-dialog-overlay`）](#8-模态对话框遮罩层metro-dialog-overlay)**
+  9. **[侧滑抽屉面板（`.metro-flyout`）](#9-侧滑抽屉面板metro-flyout)**
+- **[附录二：SVG 与高频动画渲染规范与避坑](#附录二svg-与高频动画渲染规范与避坑实测精简版)**
+  1. **[SVG 视口变换：严禁在 JS 中动态修改根 `<svg>` 的 `viewBox`（易致 Direct2D 坐标失效全白屏）](#1-svg-视口变换严禁在-js-中动态修改根-svg-的-viewbox易致-direct2d-坐标失效全白屏)**
+  2. **[SVG 图层隔离裁切：严禁在带有 `opacity` 的 `<g>` 容器内对后代应用 `transform`（Direct2D 静态包围盒裁切陷阱）](#2-svg-图层隔离裁切严禁在带有-opacity-的-g-容器内对后代应用-transformdirect2d-静态包围盒裁切陷阱)**
+  3. **[环形进度条：`conic-gradient` 不支持、SVG `<circle transform="rotate">` 起点错位](#3-环形进度条conic-gradient-不支持svg-circle-transformrotate-起点错位)**
+  4. **[骨架屏扫光动画：`linear-gradient` 不支持 `background-position` 关键帧动画](#4-骨架屏扫光动画linear-gradient-不支持-background-position-关键帧动画)**
+  5. **[High DPI 整窗快照（`Graphics.Image`）与 `paintForeground` 动画](#5-high-dpi-整窗快照graphicsimage与-paintforeground-动画)**
+  6. **[高频复杂动画：`<svg>` DOM 瓶颈、定时器选型（`setInterval` vs `rAF`）与 Direct2D 即时绘制（`paintContent(gfx)`）](#6-高频复杂动画svg-dom-瓶颈定时器选型setinterval-vs-raf与-direct2d-即时绘制paintcontentgfx)**
 
-#### 以下仅讨论含标题栏在内的完全自绘方案：
+---
 
-标准实现以 `$(BEInstall)\__demoTemplates\BE-Sciter窗口程序(完全自绘)\__demo\out\index.html` 为准，推荐结构为：
+## 一、自绘窗口标准案例
 
-```html
-<html window-frame="transparent">
-<head>...</head>
-<body>
-    <div id="titlebar" role="window-caption">
-        <span>SciterUI 窗口</span>
-        <button class="title-btn" role="window-close">✕</button>
-    </div>
+#### 三款初始模板：
 
-    <div id="contentwin">
-        <!-- 页面内容 -->
-    </div>
-</body>
-</html>
-```
+$(BEInstall)/demoTemplates/SciterUI(完全自绘可透明)/__demo
 
-职责如下：
+$(BEInstall)/demoTemplates/SciterUI(原生窗口外观)/__demo
 
-- `html`：始终覆盖完整客户区，保持透明，不设置 padding，始终保持完整窗口尺寸（由白易原生Win32窗口提供），作为窗口（包括阴影）完整截图的根节点和 `paintForeground` 动画画布。
-- `body`：直接承担窗口表面、背景、边框、边框阴影 `box-shadow`；页面用单值 `margin` 声明外围阴影最大宽度，封装层读取该值用于原生命中测试及窗口状态切换。
-- `#titlebar[role="window-caption"]`：自绘标题栏。`window-caption` 让标题栏空白区域具备窗口拖动行为；按钮通过各自的 `role` 执行原生窗口命令。上例只展示关闭按钮，最小化和最大化可分别使用 `role="window-minimize"`、`role="window-maximize"`。原生 `<button>` 默认已由 `behavior: button` 提供点击能力，但同时会进入表单按钮的 Tab 焦点链；标题栏按钮应覆盖为 `behavior: clickable`，它仍可点击，只是不再携带不需要的表单焦点语义。
-- `#contentwin`：标题栏之外的窗口内容根节点。
+$(BEInstall)/demoTemplates/SciterUI(原生阴影半自绘)/__demo
 
-基础样式建议如下：
+PS：当然AI根据用户初始的项目直接开干无需检索读取上方的内容（因为也是从这3个模板进行派生的）
 
-```css
-html {
-    background: transparent;
-}
+> **⚠️ DEBUG 版 HTML 路径规范（强制）**：模板工程已将调试启动目录设置为 `$(ProjectDir)\out`，因此 `#ifdef _DEBUG` 下的 `cs.文件_html = "index.html";`（以及其他子窗口如 `"settings.html"`）**只写相对路径即可，严禁擅自改成 `取运行目录() + "/index.html"`**。
 
-body {
-    margin: 10px; /* 重要！四边必须使用相同的单值，作为外围阴影及承接拉伸热区宽度 */
-    overflow: hidden;
-    background: #fff;
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,.08),
-                0 1px 8px rgba(0,0,0,.18);
-}
+#### 推荐标杆完整UI皮肤案例：
 
-.title-btn {
-    /*
-     * 原生 <button> 即使不写本规则也能点击，因为默认行为是 behavior: button。
-     * 此处改为 clickable 不是为了恢复点击，而是保留鼠标点击的同时，
-     * 去掉标题栏按钮不需要的表单按钮语义，避免它进入 Tab 焦点链。
-     */
-    behavior: clickable;
-}
+`$(BEInstall)/BEModExamples/SciterUI/MahApps.Metro` （含其中的`@可复用组件拆分`）
 
-html[window-active] body {
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,.10),
-                0 1px 10px rgba(0,0,0,.35);
-}
-```
+#### 三个D2D最佳案例实践（需要做高性能复杂动画时建议参考）：
 
+$BEInstall/BEModExamples/SciterUI/
 
+总例1：综合展示(换肤特效)
+
+总例2：高频渲染交易行情demo(50W行虚表记录丝滑滚动)
+
+总例3：鹈鹕骑自行车
 
 
 
 ---
 
-## 二、移植检查清单
+## 二、实测确认的兼容性问题与规范
 
-将常规 Web 浏览器页面迁移到 Sciter 时，建议按以下清单逐项检查：
+### 1. 布局系统：`display: flex` 不生效与 `width: 100%` 挤压陷阱
 
-1. 只有元素需要按比例占用剩余空间时，才使用 Sciter 的 `width: *`、`height: *` 或 `1*` 弹性单位，并非所有根元素和容器都必须设置。
-2. HTML表单原生控件（如滑块 `hslider`）是否采用了 Sciter 兼容标签与样式。
-3. 是否移除了依赖 `pointer-events: none` 的覆盖层。
-4. 输入框与下拉框文字是否使用 `content-vertical-align` 进行垂直居中。
-5. 是否避开了 `filter: brightness` 等不支持的 CSS3 滤镜。
-6. 非 `button` 标签作为按钮时是否注入了 `behavior: button` 或 `behavior: clickable`。
-7. 按钮内部文字若用普通方式无法稳定居中，是否按需改用 `flow: horizontal` 及双向居中指令。
-8. `<button>` 内部是否移除了作为相对定位参考系的悬浮弹层。
-9. 弹性容器下的进度条是否改用 `%%` 单位或 `linear-gradient` 渐变背景。
-10. 根元素尺寸与主内容区滚动权责是否明确拆分。
-11. 只有标准 Flex 多列或换行排版出现兼容问题时，是否按需改用 `flow: horizontal`、`horizontal-flow` 与 `border-spacing`。
-12. 所有弹性收缩项目是否补齐了 `min-width: 0` 防止宽度塌陷。
-13. 浮层菜单与下拉框是否使用 `<popup>` 标签配合 `.popup()` API。
-14. 复选/单选框是否使用 `appearance: none` 或纯 DOM 绘制，开关使用 `transform` 动画。
-15. 高频滑动条拖动是否结合了 DOM 事件与 Sciter `state.capture`。
-16. 自定义滚动条是否使用 Sciter `@set` 规范定义 `vertical-scrollbar`。
-17. 动画属性是否局限于 `transform`、`opacity`、`background` 等基础可过渡属性。
-18. 环形进度与时间线是否使用了原生 SVG `path` 或常规 DOM 结构。
-19. 骨架屏扫光动画是否避免对 `linear-gradient` 进行 CSS 动画，改用 JS 逐帧驱动。
-20. `insertBefore` 动态插入节点时，参照节点是否确保为直接一级子节点。
-21. 核心布局是否避开了 `calc()` / `clamp()` 等现代 Web CSS 依赖。
-22. 需要被鼠标划选和复制的日志或长文本区块，是否添加了原生的 `selectable` 属性。
-23.  高频触发、带持续重绘（`requestPaint`）的 UI 动画是否添加了**世代计数器**，以避免叠加造成 CPU 常驻泄漏。
-24.  原生 `<popup>` 元素是否移至主排版容器外平级定义，防止坐标漂移与点击穿透。
-25.  复合布局容器（如侧边栏菜单项）是否误加了 `behavior: button` 导致子节点文本消失，弹性文本项是否补齐了 `min-width: 0`。
-26.  按钮内部文字或按钮组若出现对齐问题，是否采用经过验证的 `flow` 与星号弹簧边距方案修正。
-27.  操作按钮与内容自适应徽章是否分别设置了 `min-width` 与 `max-content` 宽度语义。
-28.  SVG 环形进度是否避免依赖浏览器式 transform 起点旋转，改用固定弧线 path。
-29.  `display: none` 容器内的 `position: absolute` 子元素仍参与 Sciter 命中测试，隐藏容器必须用物理裁剪三合一（visibility:hidden + height:0 + overflow:hidden）。
-30.  自定义右键菜单是否使用 `Window.this.cursorPos()` 坐标与选区快照恢复机制。
-31.  单选/复选框外观是否优先采用纯 DOM 绘制，全页主题过渡是否避免长时间影响重绘。
-32.  自定义下拉框是否区分了 `:hover`、`:active` 与 `.open` 弹层已打开状态。
-33.  基于 `Graphics.Image` 的窗口快照动画是否同时处理了真实 DPI、显示后布局稳定、阴影遮罩和关闭时重新截图。
+#### 实测现象
+1. **标准 CSS Flexbox（`display: flex`、`flex: 1`、`flex-wrap`、`gap`）不生效**：
+   - 容器设置 `display: flex; gap: 12px;` 时，引擎会忽略 `display: flex` 与 `gap`：若子元素为 `<div>`（块级），会直接退化为垂直堆叠（`display: block`），`flex: 1` 和 `flex-wrap: wrap` 均无效；若子元素为 `<span>`（行内），则退化为普通行内文本流，仅靠 HTML 空白符产生间距。
+2. **横向排版中 `width: 100%` 会挤压兄弟节点导致文字单字竖排**：
+   - 在垂直容器（`flow: vertical; width: 1*`）内，子控件设 `width: 100%` 会因默认 `content-box` 加上边框内边距而轻微超出父容器；且若给 `<input>` 强加 `box-sizing: border-box` 会导致输入框高度变矮、文字下缘被裁切。
+   - 在水平容器（`flow: horizontal`）内，子控件若使用 `width: 100%` 试图占满剩余空间，会直接按父容器总宽度的 100% 计算，将左侧兄弟文本标签挤压成“单字垂直排版”，并将右侧兄弟节点彻底挤出可视区外。
 
----
-
-## 1. 布局系统 (Layout System)
-
-### 需要实测的浏览器布局写法
-- **标准 Flexbox** (`display: flex`, `flex-wrap`, `gap`):
-  - Sciter 不会强制页面使用 `flow`，普通布局和能够正常工作的 Flexbox 可以直接保留。只是在 Sciter 5.0.3.15 的部分多行或复杂宽度分配场景中，标准 Flexbox 可能出现折行异常、容器宽度塌陷，甚至把行内文本拆成单字符垂直排版；遇到这些实际问题时再替换。
-- **百分比宽度** (`width: 100%`):
-  - 在动态宽度（如弹性单元 `*`）的父容器下，子容器使用 `width: 100%` 无法正常触发第一轮的尺寸度量（measure pass），会导致输入框、选择框等控件塌陷为默认的极窄宽度。
-
-### 标准 Flexbox 不兼容时的替代写法
-- **Sciter 原生弹性布局** (`flow`):
-  - `flow` 是标准 Flexbox 在目标场景中实测不兼容时的可选替代，不是 `body`、根元素或普通容器的必需属性，也不应无条件加入所有页面。
-  - **水平单行排版**（不换行）：`flow: horizontal;`
-  - **水平换行排版**（类似按钮组自动折行）：`flow: horizontal-flow;`
-  - **垂直排版**：`flow: vertical;`
-- **弹性间距** (`border-spacing`):
-  - 代替标准 CSS 的 `gap`。在 `flow` 布局下，使用 `border-spacing: 10px;` 来设置子元素之间的固定间距。
-- **弹性尺寸单元** (`*`):
-  - Sciter 使用 `*` 代表比例弹性单位（相当于标准 CSS 的 `flex: 1`）。
-  - **父容器拉伸**：设置 `width: *;` 让整行在垂直卡片中横向拉伸至 100% 宽度。
-  - **子元素拉伸**：设置 `width: 1*;` 让输入框、文本框等控件自动瓜分并填满行内剩余的全部空间。
-
----
-
-## 2. 表单与HTML表单原生控件 (Form Controls)
-
-### ❌ 不支持 / 兼容差
-- **滑块输入框** (`<input type="range">`): 
-  - 在 Sciter 中直接渲染 `type="range"` 可能会导致控件不可见，且不支持 CSS3 的 `accent-color` 属性。
-- **伪元素选择器** (`::-webkit-slider-thumb` / `::-webkit-slider-runnable-track`): 
-  - 无法匹配，无法用于自定义滑块样式。
-
-### 推荐的 Sciter 兼容写法
-- **滑块控件类型** (`<input type="hslider">`):
-  
-  - 编写水平滑动条时，HTML 标签必须写为 `<input type="hslider">`（垂直滑动条为 `vslider`）。
-- **滑块轨道样式 (Track)**:
-  
-  - 直接在 input 的 CSS 类名（如 `.gui-range`）上设置高度、背景色、边框等：
-    ```css
-    .gui-range {
-        width: 160px;
-        height: 6px;
-        background: rgba(255, 255, 255, 0.12);
-        border-radius: 3px;
-        border: none;
-    }
-    ```
-- **滑块滑块样式 (Thumb/Knob)**:
-  - Sciter 会自动在 `hslider` 下创建原生的 `button` 子节点作为滑块。请使用子选择器直接指向 `button`，不要带任何特殊的伪元素或类名：
-    ```css
-    /* 适配暗色与亮色 */
-    .gui-range > button {
-        width: 16px;
-        height: 16px;
-        border-radius: 8px;
-        background: #8b5cf6;
-        border: none;
-    }
-    ```
-- **滑块两端溢出防范 (Thumb Overhang)**:
-  - `hslider` 在滑动到 0% 和 100% 端点时，是以滑块圆心与轨道端点对齐的。因此当滑块宽度为 16px 时，两端会分别向外突出 8px（半个滑块宽度）。
-  - 当滑块处于带边框的卡片容器内且使用 `width: *` 时，父容器需声明 `flow: vertical`，并为滑块设置左右外边距（例如 `margin: 6px 8px 12px 8px;`），确保滑块即使拖动至 100% 也严格处于卡片内部。
-
----
-
-## 3. 鼠标穿透 (Pointer Events)
-
-### ❌ 不支持 / 兼容差
-- **鼠标事件穿透** (`pointer-events: none`): 
-  - Sciter 的 CSS 渲染引擎**不支持**此属性。
-  - 任何设置了 `position: absolute; width: 100%; z-index: 999;` 的层（哪怕设置了 `pointer-events: none`），都会在物理上完全遮盖下方区域，导致底下的菜单、控制按钮完全失去 hover 点燃和 click 点击响应。
-
-### 推荐的 Sciter 兼容写法
-- **紧凑绝对定位**:
-  
-  - 不要使用占满 100% 宽度的绝对定位层来承载中央标题等。
-  - 应当将绝对定位层的宽度设为 `width: auto`（或者不设宽度使其由内容撑开），并通过偏移量进行绝对居中。仅让文字所在的中央窄带存在于高层级中，释放两侧的交互空间：
-    ```css
-    body.menubar-integrated .titlebar-title {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
-    }
-    ```
-
----
-
-## 4. 文本垂直居中 (Text Alignment)
-
-### ❌ 不支持 / 兼容差
-- **标准 Flex 垂直居中** (`align-items: center` / `line-height` 高度拉伸): 
-  - 在 Sciter 中对于输入框 (`input`)、下拉框 (`select`) 和多行包裹框，使用常规的 line-height 或 flex 垂直对齐极易导致文本在不同 DPI 或缩放比例下**被基线裁切 (clipping)**。
-
-### 推荐的 Sciter 兼容写法
-- **内容垂直对齐** (`content-vertical-align`):
-  - 设置显式的高度，并使用 Sciter 特有的内容对齐属性（注意需开启：flow: horizontal）：
-    ```css
-    .gui-select, .gui-input {
-        height: 32px;
-        flow: horizontal;
-        content-vertical-align: middle; /* 核心：使输入框内文本完美垂直居中 */
-    }
-    ```
-
----
-
-## 5. 滤镜与过渡动画 (Filters & Transitions)
-
-### ❌ 不支持 / 兼容差
-- **CSS3 图像滤镜** (`filter: brightness(...)` / `filter: opacity(...)`):
-  - Sciter 无法渲染。使用它们来进行鼠标悬停点燃（变亮）或压下变暗等交互效果将完全无效。
-
-### 推荐的 Sciter 兼容写法
-- **显式色彩/透明度渐变**:
-  - 必须老老实实在 `:hover` 和 `:active` 伪类中配置对应的颜色或透明度色值。
-  - Sciter 对 `background`、`border-color`、`color`、`opacity` 和基础 `transform` 的过渡支持较稳定，但不能据此认为所有现代 CSS 动画属性都兼容。应只对已经验证的基础属性使用 `transition`：
-    ```css
-    .gui-btn {
-        background: #8b5cf6;
-        transition: background 0.15s ease, border-color 0.15s ease;
-    }
-    .gui-btn:hover {
-        background: #a78bfa;
-    }
-    .gui-btn:active {
-        background: #7c3aed;
-    }
-    ```
-
----
-
-## 6. 原生控件行为注入 (Behavior Property)
-
-### ❌ 不支持 / 兼容差
-- **非标准标签的交互响应**（如 `span` / `div` 作为按钮）：
-  - 在标准网页中，我们可以直接通过 JS 的 `click` 监听或者简单的 `:hover` CSS 使 `span` 扮演按钮。但在 Sciter 引擎中，非 `button` 标签默认**不会触发按压交互状态**（例如 `:active` 样式不会稳定生效，或者空间状态机与键盘焦点不吻合）。
-
-### 推荐的 Sciter 兼容写法
-- **行为属性注入** (`behavior: button`):
-  - 在 CSS 中为作为按钮使用的 `span` 或 `div` 注入 `behavior: button;`。这会强制 Sciter 在 C++ 层为其绑定标准按钮的交互反馈逻辑与键盘焦点支持：
-    ```css
-    .gui-page-btn {
-        behavior: button; /* 核心：让 span 具备标准按钮的所有交互反馈与键盘状态 */
-        display: inline-block;
-        cursor: default;
-    }
-    ```
-
----
-
-## 7. 原生按钮文本垂直居中与裁剪 (Button Text Metrics)
-
-### ❌ 不支持 / 兼容差
-- **原生 `<button>` 标签文本的偏移与裁剪**：
-  - Sciter 中的原生 `<button>` 标签是一个内置组件，使用系统底层的文字度量。如果直接对其设置固定高度（如 `height: 28px`），它内部的排版常会把文本（特别是数字或特定字体，如微软雅黑）向上偏移，即使强加 `line-height` 或 `vertical-align` 也极难消除偏移，甚至引发文字底边被截断的问题。
-
-### 推荐的 Sciter 兼容写法
-- **标签替换 + 弹性居中布局**：
-  - 将标签改写为普通的 `<span>`，利用 CSS 注入 `behavior: button;` 维持按钮交互。
-  - 在 CSS 中配合 `flow: horizontal` 排版，并使用弹性内容对齐指令：
-    ```css
-    .gui-page-btn {
-        behavior: button;
-        flow: horizontal;                 /* 弹性横向排版 */
-        content-vertical-align: middle;   /* 内容垂直居中 */
-        content-horizontal-align: center; /* 内容水平居中 */
-        min-width: 28px;
-        height: 28px;
-    }
-    ```
-
----
-
-## 8. 原生控件的绝对定位锚点限制 (Absolute Position on Widgets)
-
-### ❌ 不支持 / 兼容差
-- **在 `<button>` 等原生标签内使用 `position: absolute;` 悬浮子元素**：
-  - 在 Sciter 中，所有原生输入/按钮控件（由底层 C++ behavior 渲染的节点）**不支持作为 `position: relative` 的定位参考系**。
-  - 如果在 `<button>` 标签内部放置一个 `position: absolute; bottom: 100%;` 的气泡提示框（Tooltip），该气泡将**无法**以按钮顶部为基准定位，而是会直接飘到外面更高层的容器上，导致位置严重跑偏。
-
-### 推荐的 Sciter 兼容写法
-- **触发器重构为基础标签**：
-  - 同样使用 `<span>` 作为触发器容器，通过 `behavior: button;` 绑定行为，并声明 `position: relative;`。由于 `<span>` 是标准的排版标签，其绝对定位子元素能够 100% 稳定地以它作为定位参考：
-    ```html
-    <!-- 按钮本身作为定位基准 -->
-    <span class="gui-btn gui-btn-outline" style="position: relative;">
-        悬停查看
-        <span class="gui-tooltip">这是一个工具提示</span>
-    </span>
-    ```
-
----
-
-## 9. 弹性父容器下的进度条比例填充 (Progress/Flex Rendering)
-
-### ❌ 不支持 / 兼容差
-- **弹性父容器下的百分比宽度子元素** (`width: 65%`):
-  - 如果进度条容器 `.gui-progress` 设置了弹性宽度（如 `width: 1*;` 或 `flex: 1`），在 Sciter 下，其子级进度填充条 `.gui-progress-bar` 如果直接设置 `width: 65%`，会因为在第一轮度量中父容器尚未解析出确切像素宽度，导致百分比直接被算为 **`0`**（进度条完全空旷不显示）。
-
-### 推荐的 Sciter 兼容写法
-- **方案 A：使用 Sciter 特有的双百分比单位 (`%%`)**：
-  - 在 Sciter 中，`%%` 代表“父容器内部已解析宽度的百分比”：
-    ```html
-    <div class="gui-progress-bar" style="width: 65%%;"></div>
-    ```
-- **方案 B：使用渐变背景直接渲染进度（最推荐）**：
-  - 模仿滑动条轨道的设计，直接丢弃内层子元素，直接在父级 `.gui-progress` 容器上使用 **`linear-gradient`** 划定颜色临界点，既省去 DOM 节点又能完美抵抗任何缩放渲染问题：
-    ```css
-    .gui-progress {
-        width: 1*;
-        height: 8px;
-        border-radius: 4px;
-        background: linear-gradient(to right, #8b5cf6 0%, #8b5cf6 65%, rgba(255, 255, 255, 0.12) 65%, rgba(255, 255, 255, 0.12) 100%);
-    }
-    ```
-
----
-
-## 10. 根元素尺寸与滚动归属
-
-### ❌ 不支持 / 兼容差
-
-- **照搬网页根布局**（`100vw`、`100vh`、`body` 自动增长）：
-  - Sciter 窗口不是浏览器标签页。根元素如果没有明确参与窗口尺寸分配，容易出现内容高度计算错误、根页面滚动条、横向滚动条或底部溢出。
-- **让多个祖先同时滚动**：
-  - `html`、`body` 和内容区都使用 `overflow: auto` 时，窗口缩小时容易出现嵌套滚动、滚轮传递异常和多条滚动条。
-
-### 推荐的 Sciter 兼容写法
-
-- `html` 与 `body` 默认已由原生宿主窗口撑满，**无需在 `html` 和 `body` 上额外声明 `width: *; height: *;`**。只需保持 `body { overflow: hidden; }` 避免外层窗口出现全局滚动条，如需滚动仅为特定主内容区配置滚动：
+#### 正确写法
+- **使用 Sciter 原生 `flow` 替代 Flexbox**：
+  - 水平单行：`flow: horizontal;`
+  - 水平自动换行：`flow: horizontal-flow;`
+  - 垂直排列：`flow: vertical;`
+  - 子元素间距：使用 `border-spacing: 8px;` 替代 `gap`。
+- **使用弹性比例单位 `*`（或 `1*`）替代 `width: 100%`**：
   ```css
-  html {
-      background: transparent;
+  .row {
+      flow: horizontal;
+      border-spacing: 8px;
   }
+  .row > input {
+      width: 1*; /* 自动占满同行剩余空间，不挤压兄弟标签，且自动计入自身边框内边距 */
+  }
+  ```
 
-  body {
+---
+
+### 2. 滑块控件：`input[type="range"]` 不支持与 `hslider` 端点溢出
+
+#### 实测现象
+1. **`<input type="range">` 彻底失效**：
+   - 默认不设宽高时渲染尺寸为 `0×0`（完全不可见），内部不会生成滑块子节点（`querySelector("button")` 为 `null`）。
+   - 即使显式设置宽高和背景色，也仅渲染为普通静态色块，无任何滑块交互行为，`accent-color` 与 `::-webkit-slider-thumb` 伪元素均无效。
+2. **`<input type="hslider">` 两端滑块半宽溢出（Thumb Overhang）**：
+   - Sciter 水平滑块必须写为 `<input type="hslider">`（垂直为 `vslider`），其内部会自动创建一个 `<button>` 子元素作为滑块圆钮（通过 `.slider > button` 选择器设置样式）。
+   - 当滑块位于 `value="0"` 和 `value="100"` 两端极值时，是以滑块圆心对齐轨道左右端点的。若滑块宽度为 `16px`，在无左右外边距的卡片容器内，滑块在 0% 和 100% 处会分别向左、向右溢出父容器边框各 `8px`（半个滑块宽度）。
+
+#### 正确写法
+- 使用 `<input type="hslider">`，通过子选择器 `> button` 定制滑块，并为轨道预留等于“滑块半宽”的左右 `margin`：
+  ```css
+  .gui-range {
+      width: *;
+      height: 6px;
+      margin: 6px 8px; /* 左右留出半个滑块宽度(8px)，防止 0% 和 100% 时滑块溢出父容器边框 */
+      background: #ccc;
+      border-radius: 3px;
+      border: none;
+      padding: 0;
+  }
+  .gui-range > button {
+      width: 16px;
+      height: 16px;
+      border-radius: 8px;
+      background: #8b5cf6;
+      border: none;
+  }
+  ```
+
+---
+
+### 3. 鼠标穿透：`pointer-events: none` 不支持与绝对定位遮挡
+
+#### 实测现象
+1. **`pointer-events: none` 完全无效**：
+   - 当绝对定位层（如 `position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 99; pointer-events: none;`）覆盖在按钮上方时，鼠标点击该按钮区域会被上层绝对定位 `div` 直接吞掉，底层按钮无法收到任何点击或悬停（`:hover`）事件。
+2. **绝对定位层 `width: 100%; height: 100%` 在弹性父容器下会收缩**：
+   - 在 `flow: horizontal` 的 `position: relative` 父容器内，若绝对定位子元素写 `left: 0; top: 0; width: 100%; height: 100%`，宽度会塌陷为内部文本的最小折行宽度；若确实需要铺满相对定位父容器，应使用四边锚定 `left: 0; right: 0; top: 0; bottom: 0;`。
+
+#### 正确写法
+- 切勿使用全宽绝对定位层加 `pointer-events: none` 承载居中标题或装饰层。
+- 居中浮层应仅包裹文字自身宽度（不设全宽），利用 `left: 50%; top: 50%; transform: translate(-50%, -50%);` 紧凑居中，避开两侧可交互按钮的物理区域：
+  ```css
+  .titlebar-center-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+  }
+  ```
+
+---
+
+### 4. 输入框与下拉框文本对齐：严禁对原生 `<input>` / `<select>` 设置 `flow: horizontal`
+
+#### 实测现象
+1. **对 `<input>` 设置 `flow: horizontal` 会导致输入文本彻底消失**：
+   - 切勿将 `flow: horizontal; content-vertical-align: middle;` 套用到原生 `<input>` 或 `<select>` 上：一旦给原生 `<input>` 添加 `flow: horizontal`，会破坏其内置 `edit` 行为的内部文本流，导致输入框内的文字**完全不可见（变成空白框）**。
+2. **对原生 `<select>` 设置 `flow: horizontal` 会破坏下拉箭头布局**：
+   - 原生 `<select>` 内部包含 `caption` 与下拉按钮，强加 `flow: horizontal` 会覆盖其默认的内部复合结构，导致右侧下拉箭头被挤出可视范围。
+3. **未设显式高度时对 `<input>` 设置 `box-sizing: border-box` 会裁切文字底部**：
+   - `<input>` 默认高度仅够容纳单行文字，若不设足够高的 `height` 就直接加 `box-sizing: border-box`，上下内边距与边框会向内挤压内容区，导致文字下半部分被截断。
+
+#### 正确写法
+- 原生 `<input>` 与 `<select>` 保持默认 `flow`，直接设置显式 `height` 与左右 `padding`（如需垂直居中可单独加 `content-vertical-align: middle;`，**切勿添加 `flow: horizontal`**）：
+  ```css
+  input[type="text"], select {
+      height: 28px;
+      padding: 0 8px;
+      content-vertical-align: middle; /* 可选，严禁配合 flow: horizontal */
+  }
+  ```
+
+---
+
+### 5. CSS3 滤镜：`filter: brightness()` 参数语义与标准浏览器不同（易变纯白块）
+
+#### 实测现象
+- Sciter **支持** `filter: blur(3px)`、`filter: grayscale(100%)`、`filter: opacity(0.25)` 等滤镜。
+- **核心陷阱在于 `filter: brightness(val)` 的参数语义**：
+  - 标准浏览器中，`brightness(1.0)` 表示原色不变，`1.2` 表示提亮 20%，`0.4` 表示压暗至 40%。
+  - 而在 Sciter 中，`brightness(val)` 是**加性偏移量**（`0` 为原色不变，正数为叠加白色提亮）：
+    - 若照搬网页写法设置 `filter: brightness(1.1)` 或 `brightness(1.6)`（`>= 1.0`），元素会直接过曝变成**纯白色块**（在白底上彻底消失）！
+    - 若照搬网页压暗写法设置 `filter: brightness(0.4)`，元素不仅不会变暗，反而会**大幅泛白变浅**！
+
+#### 正确写法
+- 按钮/卡片的 `:hover`（提亮）和 `:active`（压暗）切勿使用浏览器的 `filter: brightness(1.1)` / `brightness(0.9)`，应直接显式指定 `:hover` 与 `:active` 的背景色值并配合 `transition: background-color 0.15s ease;`。
+
+---
+
+### 6. 原生 `<button>` 默认内边距与居中写法
+
+#### 实测现象
+- 原生 `<button>` 正常支持固定高度、`:hover`/`:active` 及作为 `position: relative` 绝对定位锚点，常规按钮直接使用原生 `<button>` 即可。
+- `SciterUI` 内核封装已在 `MasterCSS` 中内置 `button { box-sizing: border-box; padding-inline: 6px; }`（对齐 Chrome 默认行为）。
+- 编写**窄按钮、纯图标按钮、标题栏按钮**时，仍需按需显式设置 `padding: 0;`（若页面写了全局 `* { padding: 0; }` 则会自动覆盖 UA 层）。
+
+#### 正确写法
+- 常规按钮直接使用原生 `<button>`；定宽窄按钮/图标按钮显式重置 `padding: 0;`，配合 `flow: horizontal; content-vertical-align: middle; content-horizontal-align: center;` 实现精准居中：
+  ```css
+  .btn {
+      padding: 0 12px;
+      height: 28px;
+      flow: horizontal;
+      content-vertical-align: middle;
+      content-horizontal-align: center;
+  }
+  ```
+
+---
+
+### 7. 进度条填充消失真相：空 `div` 子元素 `height: 100%` 高度塌陷为 `0`（切勿误用 `65%%`）
+
+#### 实测现象
+1. **`height: 100%` 导致进度条高度为 `0px`**：
+   - 在 `width: 1*` 的进度条轨道内，子元素 `.bar { width: 65%; height: 100%; }` 的 `width: 65%` 计算正常，**真正被算成 `0` 的是 `height: 100%`**！在 Sciter 中，普通块级容器（未设 `flow`）或存在无定高中间包裹层时，即便外层写了固定 `height: 8px`，空子 `div` 的 `height: 100%` 依然会直接塌陷为 `0px` 高（仅“直接父容器同时具备 `flow` 与显式/兄弟定高”时才生效）；而 **`height: *` 在普通块级与 `flow` 容器下都能稳定撑满**。
+2. **切勿在单子节点进度条上误用 `width: 65%%`**：
+   - `width: 65%%` 在 Sciter 中等价于 `0.65*`（按剩余空间比例分配）。当轨道内只有这一个子元素时，`65%%` 会直接独占 **100% 的轨道宽度**，完全失去 65% 的比例意义！
+
+#### 正确写法
+- **方案 A（推荐）**：保留 `width: 65%`，将子元素的 `height: 100%` 改为 `height: *`（或显式像素高度）：
+  ```css
+  .progress-track {
+      width: 1*;
+      height: 12px;
+      background: #e5e7eb;
+      border-radius: 6px;
       overflow: hidden;
   }
-
-  .page-content {
-      width: *;
-      height: *;
-      overflow-x: hidden;
-      overflow-y: scroll;
+  .progress-bar {
+      width: 65%; /* 宽度百分比正常生效 */
+      height: *;  /* 核心：必须用 * 或明确 px，不能用 height: 100% */
+      background: #10b981;
   }
   ```
-- 固定标题栏、工具栏和状态栏使用明确高度；中间内容区按需使用 `height: *` 填充剩余空间。
-- 需要独立滚动的文本视图必须设置明确高度，不能只依赖内容自动撑开：
-  ```css
-  .text-view {
-      width: *;
-      height: 230px;
-      overflow-x: hidden;
-      overflow-y: auto;
-  }
-  ```
+- **方案 B**：单节点直接使用 `linear-gradient(to right, #8b5cf6 0%, #8b5cf6 65%, #e5e7eb 65%, #e5e7eb 100%)` 绘制进度。
 
 ---
 
-## 11. 双栏、卡片和响应式排列
+### 8. 视口单位与网格布局：`100vw` 溢出阴影区、`display: grid` 不支持
 
-### ❌ 不支持 / 兼容差
+#### 实测现象
+1. **`100vw` / `100vh` 在透明阴影窗口中会溢出 `body`**：
+   - 在自绘阴影窗口（`body { margin: 10px; }`）中，`100vw` 取的是根 `<html window-frame="transparent">` 的完整窗口宽度（含两侧各 `10px` 的阴影边距）。在 `body` 内部使用 `width: 100vw` 会比 `body` 宽出 `20px`，直接冲出窗口右边框侵入透明阴影区。
+2. **`display: grid` 与 `grid-template-columns` 完全不支持**：
+   - 设置 `display: grid; grid-template-columns: 1fr 1fr; gap: 10px;` 的容器会被引擎忽略网格属性，所有子项直接退化为普通垂直块级堆叠。
 
-- **CSS Grid**（`display: grid`、`grid-template-columns`）：
-  - 不应作为 Sciter 5 页面主布局。复杂 Grid 通常需要完全重写。
-- **依赖 `flex-basis`、`gap` 和浏览器自动最小内容宽度**：
-  - 卡片可能被长文本或控件固有宽度撑大，造成左右栏宽度不一致或整体横向溢出。
+#### 正确写法
+- 页面与容器铺满宽度统一使用 `width: *`（或 `1*`），切勿使用 `100vw` / `100vh`。
+- 多列网格/双栏卡片使用 `flow: horizontal;` 配合子项 `width: 1*; border-spacing: 10px;`（多行换行使用 `flow: horizontal-flow;`）。
 
-### 推荐的 Sciter 兼容写法
+---
 
-- 若标准 Flex/Grid 在该多列场景中实测异常，可让行容器改用 `flow: horizontal`，并让同一行卡片通过 `width: 1*` 平分空间：
+### 9. 弹性卡片高度塌陷陷阱：无显式高度的 `flow: horizontal` 子项慎用 `overflow: hidden`
+
+#### 实测现象
+1. **未设 `height` 的横向弹性子容器设置 `overflow: hidden` 会导致内容高度塌陷为 `0`**：
+   - 在 `flow: horizontal` 行内，若给未设置固定 `height` 的卡片（`.card { width: 1*; padding: 6px; overflow: hidden; }`）直接设置 `overflow: hidden`（同时启用了 `overflow-y: hidden`），Sciter 在计算行高时不会将卡片内部子元素高度纳入度量，导致卡片内容高度塌陷为 **`0px`**（仅剩上下 `padding` 的高度，内部文字被全部裁掉不可见）！
+2. **超长不换行文本撑破 `width: 1*` 等分宽度**：
+   - 双栏 `width: 1*` 卡片若内部含有 `white-space: nowrap` 超长文本且未做横向溢出裁剪，左栏会被超长文本强行撑大（如 `414px vs 157px`），破坏 `1* : 1*` 的平分比例。
+
+#### 正确写法
+- 自适应高度的 `width: 1*` 卡片容器如需限制横向溢出，应使用 **`overflow-x: hidden;`**（不要写 `overflow: hidden;`），或者将 `overflow: hidden; text-overflow: ellipsis; white-space: nowrap;` 写在具体的单行文本子节点上：
   ```css
   .card-row {
       width: *;
       flow: horizontal;
-      border-spacing: 14px;
+      border-spacing: 10px;
   }
-
   .card {
       width: 1*;
-      min-width: 0;
-      flow: vertical;
+      overflow-x: hidden; /* 核心：只裁剪横向溢出，避免 overflow-y: hidden 导致自适应高度塌陷为 0 */
+      padding: 6px;
   }
-  ```
-- 需要换行的按钮组使用 `flow: horizontal-flow`，不要依赖 `flex-wrap`：
-  ```css
-  .button-group {
-      flow: horizontal-flow;
-      border-spacing: 8px;
-  }
-  ```
-- Sciter 不会自动完成所有浏览器式响应式重排。稳定方案是由 HTML 明确分组每一行，必要时通过脚本或窗口尺寸状态切换布局类名。
-
----
-
-## 12. `min-width`、固有尺寸与文本截断
-
-### ❌ 不支持 / 兼容差
-
-- **只写 `width: 1*` 就认为元素一定可以收缩**：
-  - 输入框、卡片、表格单元格和包含长文本的容器仍可能受固有最小宽度影响，把父容器撑出可视范围。
-- **让标签文字自动折行**：
-  - 窄窗口下标签可能逐字换行，导致一行控件高度异常。
-
-### 推荐的 Sciter 兼容写法
-
-- 所有需要在弹性行中收缩的项目都补上 `min-width: 0`：
-  ```css
-  .card,
-  .input,
-  .select,
-  .textarea {
-      width: 1*;
-      min-width: 0;
-  }
-  ```
-- 左侧标签使用固定宽度和 `white-space: nowrap`；右侧内容使用弹性宽度：
-  ```css
-  .field-label {
-      width: 54px;
-      min-width: 54px;
-      white-space: nowrap;
-  }
-
-  .field-control {
-      width: 1*;
-      min-width: 0;
-  }
-  ```
-- 单行文本省略必须同时具备宽度约束、隐藏溢出和不换行：
-  ```css
-  .caption {
+  .ellipsis-text {
       width: *;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -453,826 +301,1281 @@ html[window-active] body {
 
 ---
 
-## 13. 弹出菜单和自定义下拉框
+### 10. 弹出层与下拉菜单：使用 `<popup>` 突破裁剪并与触发按钮解绑
 
-### ❌ 不支持 / 兼容差
+#### 实测现象
+1. **普通 `position: absolute; z-index: 9999` 浮层无法逃逸祖先 `overflow: hidden`**：
+   - 在含 `overflow: hidden`（如卡片或滚动面板）的容器内，普通绝对定位下拉框不论 `z-index` 多高，超出父容器边界的部分都会被物理截断。
+2. **`<popup>` 嵌套在 `<button>` 内部易干扰按钮排版与连续切换**：
+   - 将 `<popup>` 写在 `<button>` 内部时，不仅会污染按钮文本结构，在菜单栏多个按钮间快速切换弹出时，还容易因父按钮排版重算导致弹层坐标漂移到 `(0, 0)`；且销毁旧原生弹窗（`H-SMILE-POPUP`）后若未等下一帧就立即弹出新菜单，易引发状态冲突。
+3. **`anchorEl.popup()` 下的 `mousedown` 冒泡关闭陷阱**：
+   - 通过 `anchorEl.popup(popupEl, ...)` 打开 `<popup>` 后，`<popup>` 在逻辑事件链中仍属于 `anchorEl`。当用户点击菜单项时，`mousedown` 会从 `<popup>` **向上冒泡到 `anchorEl`**。若 `anchorEl` 的 `mousedown` 绑定了“已展开则关闭”的切换逻辑，刚按下菜单项就会触发 `anchorEl` 直接关闭 `<popup>`，导致后续 `mouseup` / `click` 彻底无响应。
+4. **`<popup>` 菜单项加 `behavior: clickable` 监听 `click` 易失效**：
+   - 在 `<popup>` 内给菜单项设置 `behavior: clickable;` 并监听 `click` 时，弹窗关闭时序极易吞掉 `click` 事件（仅触发到 `mousedown`）；而直接对普通 `div` 菜单项在 `<popup>` 上监听 `mouseup` 则稳定可靠。
 
-- **用普通绝对定位 `div` 模拟浏览器浮层**：
-  - 浮层容易被祖先的 `overflow: hidden` 裁剪；`z-index` 再高也不能保证逃离祖先的裁剪上下文。
-  - 手工通过 `left/top` 定位还容易在窗口边缘、滚动后或 DPI 变化时跑偏。
-- **直接依赖原生 `<select>` 的浏览器样式能力**：
-  - 下拉箭头、选项高度、圆角、主题和弹出层样式受 Sciter 原生 behavior 限制，很难做到与设计稿一致。
-
-### 推荐的 Sciter 兼容写法
-
-- 菜单和下拉选项使用 Sciter 的 `<popup>` 元素，并把它放在触发元素内部：
+#### 正确写法
+- 使用原生 `<popup>` 标签，并将其置于 `<button>` 外部（平级或 `body` 末尾），通过 `anchorEl.popup(popupEl, "bottom-left")` 弹出：
   ```html
-  <div class="gui-select" tabindex="0">
-      <div class="caption">选项一</div>
-      <popup class="gui-select-popup">
-          <div class="option-item">选项一</div>
-          <div class="option-item">选项二</div>
-      </popup>
-  </div>
+  <button class="menu-btn" id="btnMenu">菜单</button>
+  <popup id="popMenu">
+      <div class="pop-item" data-cmd="a">菜单项 1</div>
+      <div class="pop-item" data-cmd="b">菜单项 2</div>
+  </popup>
   ```
-- 使用 Sciter 的锚点弹出 API，不手工计算屏幕坐标：
   ```js
-  selectElement.popup(popupElement, "bottom-left");
-  ```
-- 下拉宽度需要与触发器一致时，在打开前读取已完成布局的 `offsetWidth`，再设置明确像素宽度：
-  ```js
-  popupElement.style.set({
-      width: selectElement.offsetWidth + "px"
-  });
-  selectElement.popup(popupElement, "bottom-left");
-  ```
-- 使用 `popupdismissed` 统一清理菜单高亮、打开状态和临时类名。不要同时维护一套延迟隐藏动画，否则容易造成菜单卡顿或位置闪跳。
-
----
-
-## 14. 复选框、单选框和开关
-
-### ❌ 不支持 / 兼容差
-
-- **浏览器厂商伪元素和 `accent-color`**：
-  - WebKit/Chromium 专用选择器在 Sciter 中不能使用，原生勾选标记也不保证能被完整重绘。
-- **把装饰层盖在输入框上再使用 `pointer-events: none`**：
-  - Sciter 不支持依靠 `pointer-events` 穿透，装饰层可能直接吃掉点击。
-
-### 推荐的 Sciter 兼容写法
-
-- 复选框和单选框使用 `appearance: none`，选中图形通过 `background-image` 绘制，不依赖伪元素：
-  ```css
-  input[type="radio"] {
-      appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 8px;
-  }
-
-  input[type="radio"]:checked {
-      border-color: #8b5cf6;
-      background-image: url("data:image/svg+xml;base64,...");
-      background-position: center;
-      background-repeat: no-repeat;
-  }
-  ```
-- 开关使用透明原生输入框覆盖整个点击区，轨道作为其相邻兄弟，滑块只对 `transform` 做过渡：
-  ```css
-  .switch { position: relative; width: 42px; height: 24px; }
-  .switch input {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 42px;
-      height: 24px;
-      opacity: 0;
-      z-index: 2;
-  }
-  .switch-knob {
-      transform: translate(0, 0);
-      transition: transform 0.18s ease;
-  }
-  .switch input:checked + .switch-track .switch-knob {
-      transform: translate(18px, 0);
-  }
-  ```
-- 不要通过改变 `left` 来制作开关动画；基础 `transform` 在 Sciter 中更稳定，也不会反复触发布局。
-
----
-
-## 15. 滑块的连续拖动
-
-### ❌ 不支持 / 兼容差
-
-- `hslider` 适合常规值选择，但如果拖动时还要持续刷新复杂界面、跨语言调用或重绘透明窗口，可能出现拖动不连续。
-- 在 `mousemove` 中执行耗时逻辑，会直接降低鼠标采样和绘制流畅度。
-
-### 推荐的 Sciter 兼容写法
-
-- 对连续性要求高时，使用普通 DOM 节点构建轨道、填充条和滑块，在按下后使用 Sciter 鼠标捕获：
-  ```js
-  slider.addEventListener("mousedown", function(e) {
-      dragging = true;
-      slider.state.capture(true);
+  btnMenu.addEventListener("mousedown", function (e) {
+      if (e.target && e.target.closest("popup")) return; // 过滤来自弹层内部的冒泡
+      if (e.button === 2) return;
       e.preventDefault();
+      if (popMenu.state.popup) { popMenu.state.popup = false; return; }
+      popMenu.style.width = btnMenu.offsetWidth + "px"; // 需与触发器同宽时先同步宽度
+      btnMenu.getBoundingClientRect(); // 刷新锚点布局坐标
+      btnMenu.classList.add("open");
+      btnMenu.popup(popMenu, "bottom-left");
   });
 
-  slider.addEventListener("mousemove", function(e) {
-      if (dragging) updateSlider(e.clientX);
+  // 阻止弹层内 mousedown 冒泡到触发按钮，避免刚按下菜单项就被触发按钮关闭
+  popMenu.addEventListener("mousedown", function (e) {
+      e.stopPropagation();
   });
 
-  slider.addEventListener("mouseup", function() {
-      dragging = false;
-      slider.state.capture(false);
+  // 菜单项不设 behavior: clickable，直接在 <popup> 上监听 mouseup 执行命令
+  popMenu.addEventListener("mouseup", function (e) {
+      if (e.button === 2) return; // 过滤右键抬起
+      var item = e.target.closest(".pop-item");
+      if (!item || item.hasAttribute("disabled")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      popMenu.state.popup = false;
+      // 执行 item 对应命令...
+  });
+
+  popMenu.addEventListener("popupdismissed", function () {
+      btnMenu.classList.remove("open");
   });
   ```
-- 拖动中只更新必要的 `width`、`left` 和文字；耗时操作在松开后提交。
-- 填充条和滑块必须位于同一个明确尺寸的相对定位容器内，避免每次移动重新测量整张卡片。
+- 菜单项 `.pop-item` **不要设置 `behavior: clickable;`**，应设非透明背景（如 `background: #ffffff;`）防止透明区域点击穿透；**切勿**在静态 CSS 中给 `popup` / `menu.context` 写 `display: block;`，否则未弹出时会直接露在页面文档流中；若需在单层 `<popup>` 之间切换，先记录目标并关闭当前 `<popup>`，等 `popupdismissed` 触发后在 `requestAnimationFrame` 中再调用 `anchorEl.popup(nextPopup, ...)`；由于 `<popup>` 弹出后触发器会失去 `:hover` 状态，应在弹出期间给触发器加上 `.open` 类维持高亮，并在 `popupdismissed` 时移除。
+- **多级悬停级联菜单（推荐原生 `<menu class="context">` 嵌套）**：
+  - 当需要鼠标移到父菜单项时自动在右侧展开二级子菜单，不要用两个 `<popup>` 强拼（普通 `<popup>` 同一时间只维持一个活动弹层），应使用 Sciter 原生 `<menu class="context">` 嵌套 `<li><menu class="context">`：
+    ```html
+    <menu id="moreMenu" class="context pop-menu">
+        <li class="pop-item" data-cmd="multi"><span class="pop-label">多选</span><span class="pop-check"></span></li>
+        <li class="pop-item">
+            <span class="pop-label">排序</span>
+            <span class="pop-arrow">›</span>
+            <menu class="context pop-menu">
+                <li class="pop-item" data-sort="default"><span class="pop-label">默认</span><span class="pop-check">✓</span></li>
+            </menu>
+        </li>
+    </menu>
+    ```
+  - **关键避坑点**：
+    1. **重置默认快捷键列样式**：`SciterUI.cpp` 为原生编辑框右键菜单注入了 `menu.context>li>span{margin-left:*;}` 与默认 `padding`，自定义 `<menu class="context">` 时需在 `menu > li > .pop-label` 上显式写 `display: block; width: 1*; margin: 0; text-align: left;`，并在 `li` 上设 `foreground-image: none;` 隐藏默认三角。
+    2. **悬停/展开高亮必须用直接子代选择器 `>`**：二级 `<menu>` 是父 `<li>` 的 DOM 后代；若写成空格后代选择器（如 `li:hover .pop-check { color: #fff; }`），悬停父项展开子菜单时会把子菜单里的勾选符号一并染成白色导致“白底白字消失”。必须写成 `li.pop-item:hover > .pop-check` / `li.pop-item:current > .pop-arrow`（`:current` 用于子菜单展开期间保持父项高亮）。
+    3. **事件差异**：原生 `<menu>` 内的 `<li>` 统一监听 **`click`** 执行命令（区别于单层 `<popup>` 监听 `mouseup`），但同样需在 `<menu>` 上拦截 `mousedown` 冒泡（`e.stopPropagation()`）并在触发按钮处过滤 `e.target.closest("menu, popup")`。
 
 ---
 
-## 16. 自定义滚动条
+### 11. 复选框与单选框：标准 `radial-gradient(circle, ...)` 不生效，推荐显式 DOM 节点绘制
 
-### ❌ 不支持 / 兼容差
+#### 实测现象
+1. **标准 CSS3 `radial-gradient(circle, ...)` 在 Sciter 中无法渲染**：
+   - 若对 `input[type="radio"]` 使用 `appearance: none;` 并尝试用浏览器标准的 `background: radial-gradient(circle, #8b5cf6 0%, #8b5cf6 45%, transparent 50%);` 绘制单选框内圆点，渐变会因语法不兼容而完全不显示（变成空心白圈）。
+2. **`input` 仅设 `appearance: none` 会丢失勾选标记**：
+   - 对 `<input type="checkbox">` 设置 `appearance: none` 后，默认对勾被移除，若不额外部署 SVG 背景或子 DOM 节点，选中时仅显示纯色方块。
 
-- **WebKit 滚动条伪元素**（`::-webkit-scrollbar` 等）：
-  - Sciter 不使用 Chromium 的滚动条 DOM，相关样式不会生效。
-- **只给父级写 `overflow`，不指定滚动视图尺寸**：
-  - 如果父级仍由内容撑高，滚动条不会出现。
-
-### 推荐的 Sciter 兼容写法
-
-- 使用 Sciter 的 `@set` 定义滚动条部件，再通过 `vertical-scrollbar` 应用：
+#### 正确写法
+- 使用 `<label>` 包裹隐藏的 `<input>`（保留表单状态），利用相邻 `<span>` 显式 DOM 节点绘制外观（复选框用双边框 `rotate(45deg)` 绘制对勾，单选框用内层圆角 `<span>` 绘制圆点）：
+  ```html
+  <label class="gui-check">
+      <input type="checkbox" checked />
+      <span class="gui-check-box"><span class="gui-check-mark"></span></span>
+      <span>复选框</span>
+  </label>
+  ```
   ```css
-  @set app-scrollbar {
-      .base {
-          width: 8dip;
-          background: transparent;
-      }
-      .slider {
-          margin: 2dip;
-          border-radius: 4dip;
-          background: rgba(0,0,0,0.14);
-      }
-      .slider:hover {
-          background: rgba(0,0,0,0.25);
-      }
+  .gui-check { flow: horizontal; border-spacing: 6px; content-vertical-align: middle; cursor: default; } /* 禁加 behavior: clickable，否则覆盖 <label> 原生转发 */
+  .gui-check input { display: none; }
+  .gui-check-box {
+      box-sizing: border-box; display: block;
+      width: 16px; height: 16px; border-radius: 1px;
+      border: 1px solid #888;
+      flow: stack; content-horizontal-align: center; content-vertical-align: middle;
   }
+  .gui-check input:checked + .gui-check-box {
+      background: #0078d7; border-color: #0078d7;
+  }
+  .gui-check-mark {
+      box-sizing: border-box; display: none;
+      width: 6px; height: 10px;
+      border-right: 1.5px solid #fff;
+      border-bottom: 1.5px solid #fff;
+      transform: rotate(45deg);
+      margin-top: -2px;
+  }
+  .gui-check input:checked + .gui-check-box .gui-check-mark { display: block; }
+  ```
 
-  .page-content {
+---
+
+### 12. 自定义滚动条：`::-webkit-scrollbar` 不支持，需使用 `@set`
+
+#### 实测现象
+- `::-webkit-scrollbar`、`::-webkit-scrollbar-thumb` 等 Chromium 伪元素在 Sciter 中完全无效，容器仍渲染默认的宽幅带上下箭头滚动条。
+
+#### 正确写法
+- 使用 Sciter 专有的 `@set` 规则集定义滚动条组件（`.base`、`.slider`），并在滚动容器上通过 `vertical-scrollbar`（或 `horizontal-scrollbar`）挂载，且滚动容器必须具有明确的尺寸（如 `height: *` 或固定像素高度）：
+  ```css
+  @set custom-vscroll {
+      .base { width: 8dip; background: transparent; }
+      .slider { margin: 2dip; border-radius: 4dip; background: rgba(0, 0, 0, 0.2); }
+      .slider:hover { background: rgba(0, 0, 0, 0.35); }
+  }
+  .scroll-view {
       height: *;
       overflow-y: scroll;
-      vertical-scrollbar: app-scrollbar;
+      vertical-scrollbar: custom-vscroll;
   }
   ```
-- 暗色和亮色主题分别定义 scrollbar set，避免依赖 CSS 滤镜反色。
-- 页面只保留一个主滚动视图；局部日志、文本视图需要滚动时必须有明确高度。
 
 ---
 
-## 17. 动画的可靠范围
+### 13. DOM `insertBefore`：参照节点非直接一级子节点时静默退化为 `appendChild`
 
-### ❌ 不支持 / 兼容差
+#### 实测现象
+- 调用 `parent.insertBefore(newNode, refNode)` 时，若 `refNode` 是 `parent` 的深层后代而非**直接一级子节点**，标准浏览器会抛出 `NotFoundError` 异常；而 Sciter **不会报错**，而是静默退化为 `parent.appendChild(newNode)`，将新节点直接追加到父容器末尾，导致节点顺序颠倒。
 
-- **把浏览器中可动画的任意属性直接照搬到 Sciter**：
-  - Sciter 5 并不等同于 Chromium。复杂滤镜、遮罩、渐变参数和部分 SVG/CSS 组合动画可能不运行或触发高开销重绘。
-- **在动画中反复改变会参与布局的尺寸和位置**：
-  - 频繁改变 `left`、`top`、`width`、`height` 容易造成卡顿，透明窗口下尤其明显。
-
-### 推荐的 Sciter 兼容写法
-
-- 优先动画 `transform`、`opacity`、`background`、`color` 和 `border-color`。
-- 点状加载使用真实子元素分别设置 `animation-delay`，不要依赖复杂伪元素链：
-  ```css
-  .dots { flow: horizontal; border-spacing: 5px; }
-  .dots span {
-      width: 7px;
-      height: 7px;
-      border-radius: 4px;
-      animation: dot-pulse 1.4s ease-in-out infinite;
-  }
-  .dots span:nth-child(2) { animation-delay: 0.2s; }
-  .dots span:nth-child(3) { animation-delay: 0.4s; }
-
-  @keyframes dot-pulse {
-      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
-      40% { transform: scale(1); opacity: 1; }
-  }
-  ```
-- 页面状态变化优先切换类名，让 CSS 负责基础过渡；不要在高频鼠标事件中重建大量 DOM。
+#### 正确写法
+- 调用 `insertBefore` 前，务必确保第二个参数 `refNode.parentElement === parent`。
 
 ---
 
-## 18. 环形进度、时间线等装饰图形
+### 14. CSS 数学函数：支持 `calc()`，但不支持 `clamp()` / `min()` / `max()`
 
-### ❌ 不支持 / 兼容差
+#### 实测现象
+- `width: calc(200px - 40px)` 在 Sciter 中**正常生效**（实测解析宽度为 `160px`）。
+- 但 **`clamp()`、`min()`、`max()` 完全不支持**，设置 `width: clamp(100px, 50%, 180px)`、`width: min(150px, 300px)` 或 `width: max(120px, 80px)` 会被 CSS 解析器直接丢弃，导致元素宽度退化为内部文本最小宽度。
 
-- **依赖 `conic-gradient`、`mask`、复杂 SVG CSS 或浏览器绘制扩展**：
-  - 在 Sciter 5 中容易完全不显示，或只显示背景轨道。
-- **在原生控件上挂复杂伪元素**：
-  - 原生 behavior 的内部绘制与普通 DOM 不同，伪元素尺寸和定位不可靠。
+#### 正确写法
+- 避免使用 `clamp()`、`min()`、`max()`，改用 `width: *`（弹性宽度）配合 `min-width` 与 `max-width` 属性组合实现区间约束。
 
-### 推荐的 Sciter 兼容写法
+---
 
-- 环形进度使用明确尺寸的 SVG `path`，把 `stroke-dasharray` 直接写在 SVG 属性上；文字使用 `flow: stack` 叠放：
+### 15. 文本节点划选复制：CSS `user-select: text` 无效，需使用 `selectable`
+
+#### 实测现象
+- 普通 `div` / `span` 仅设置 CSS `user-select: text` 无法激活 Sciter 的文本选区引擎（`getComputedStyle(el).behavior` 仍为 `undefined`），鼠标无法框选文字或按 `Ctrl+C` 复制。
+
+#### 正确写法
+- 在需要支持鼠标划选和复制的日志框、长文本标签上直接添加 HTML 原生属性 `selectable`（或在 CSS 中声明 `behavior: selectable;`）：
   ```html
-  <div class="progress-ring">
-      <svg width="44" height="44">
-          <path d="M 22 4 A 18 18 0 1 1 21.99 4"
-                fill="none" stroke-width="3.5"
+  <div class="log-view" selectable>这段日志文本可被鼠标框选并 Ctrl+C 复制</div>
+  ```
+
+---
+
+### 16. 容器内水平居中：`justify-content: center` 无效，需用弹簧边距 `*` 或 `content-horizontal-align`
+
+#### 实测现象
+- 在 `flow: horizontal` 或 `flow: vertical` 容器中，使用标准 Flex 的 `justify-content: center` 无法使子元素或按钮组水平居中，按钮仍紧贴左侧排列。
+
+#### 正确写法
+- **方式 A**：在子容器（如按钮组 `.btn-group`）上设置左右弹簧外边距 `margin: 0 *;`（即 `margin-left: *; margin-right: *;`）。
+- **方式 B**：在 `flow: horizontal` 容器上声明 `content-horizontal-align: center;`。
+  ```css
+  .btn-group {
+      flow: horizontal;
+      border-spacing: 8px;
+      margin: 0 *; /* 左右弹簧边距自动平分剩余空间实现水平居中 */
+  }
+  ```
+
+---
+
+### 17. `selectable` 文本右键菜单坐标：`contextmenu` 坐标归零且 `Window.this.cursorPos` 不存在
+
+#### 实测现象
+- 在带有 `selectable` 属性的文本区域上点击鼠标右键触发 `contextmenu` 事件时：
+  - `e.clientX`、`e.clientY`、`e.windowX`、`e.windowY`、`e.x`、`e.y` **全部返回 `0`**（`e.screenX/screenY` 则返回窗口左上角原点的屏幕坐标）；
+  - `Window.this.cursorPos()` 在当前 Sciter 引擎中为 **`undefined`（该 API 不存在）**，切勿调用！
+- 但实测在右键按下阶段的 **`mousedown`（`e.button === 2`）** 事件中，`e.clientX / e.clientY` 与 `e.windowX / e.windowY` **均能返回完全准确的鼠标客户区坐标**（如 `(144, 184)`）。
+
+#### 正确写法
+- 在 `mousedown`（判断 `e.button === 2`）阶段记录当前鼠标坐标，供紧随其后的 `contextmenu` 事件读取定位：
+  ```js
+  var lastRightClick = { x: 0, y: 0 };
+  selectableEl.on("mousedown", function(e) {
+      if (e.button === 2) {
+          lastRightClick.x = e.clientX;
+          lastRightClick.y = e.clientY;
+      }
+  });
+  selectableEl.on("contextmenu", function(e) {
+      e.preventDefault();
+      var x = e.clientX || lastRightClick.x;
+      var y = e.clientY || lastRightClick.y;
+      // 使用 (x, y) 弹出自定义菜单
+  });
+  ```
+
+---
+
+### 18. 自适应最大宽度居中陷阱：`width: *` 与 `margin: 0 *` 同时设置会被压缩为 `1/3` 宽度
+
+#### 实测现象
+- 在实现类似现代网页 `width: 100%; max-width: 680px; margin: 0 auto;` 的自适应最大宽度居中版心（如 AI 聊天对话消息流、底部居中输入框卡片）时，若在 `flow: vertical` 父容器内的子容器上同时声明：
+  ```css
+  /* 错误写法：会被挤压成 1/3 宽度的窄条 */
+  .msg-block {
+      width: *;
+      max-width: 680px;
+      margin: 0 *;
+  }
+  ```
+- **实测截图表现**：该容器并不会撑满 `680px`，而是**被挤压成仅占父容器 `1/3`（`33.3%`）宽度的窄条**，内部工具栏元素因宽度不足发生严重换行甚至溢出边框。
+- **原因**：在 Sciter 的弹性计算中，`width: *` 等价于 `width: 1*`，`margin: 0 *` 等价于 `margin-left: 1*; margin-right: 1*;`。三者在同一水平轴上作为三个同权重的 `1*` 弹簧平分父容器总宽（`1* : 1* : 1*`），导致内容区永远只能分到 `1/3` 的宽度，`max-width` 根本无从发挥作用。
+
+#### 正确写法
+- 由外层 `flow: vertical` 父容器统一声明 **`content-horizontal-align: center;`** 负责水平居中，子容器仅声明 `width: *; max-width: 680px;`（严禁再加 `margin: 0 *`）：
+  ```css
+  .chat-scroll {
+      width: *;
+      height: 1*;
+      flow: vertical;
+      content-horizontal-align: center; /* 由父容器控制子块水平居中 */
+  }
+  .msg-block {
+      width: *;
+      max-width: 680px; /* 窗口窄时自动撑满，窗口宽于 680px 时封顶并居中 */
+  }
+  ```
+
+---
+
+### 19. 横向弹性行内单行省略号消失：`flow: horizontal` 子项写 `overflow: hidden` 导致文字高度塌陷为 `0`
+
+#### 实测现象
+- 在横向列表项（如侧边栏会话列表 `.chat-item`，设置了 `height: 30px; flow: horizontal; content-vertical-align: middle;`）内，若对单行省略文本子元素照搬网页标准写法：
+  ```css
+  /* 错误写法：在 flow: horizontal 内未设固定高度时，文字高度直接塌陷为 0 完全消失 */
+  .chat-title-text {
+      display: block;
+      width: 1*;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+  }
+  ```
+- **实测截图表现**：列表项内所有标题文字**彻底消失为空白**（仅剩左侧固定宽度的图标或圆点）。
+- **原因**：与第 9 条（弹性卡片高度塌陷）同源——在 `flow: horizontal` 布局下，任何未显式声明固定 `height` 的子元素一旦设置 `overflow: hidden`（包含了 `overflow-y: hidden`），Sciter 会在行高测量阶段将其高度坍缩为 `0px`。
+
+#### 正确写法
+- 将单行省略文本的 `overflow: hidden` 替换为仅裁剪水平方向的 **`overflow-x: hidden`**（或者为其显式指定 `height: 100%; line-height: 30px;`）：
+  ```css
+  .chat-title-text {
+      display: block;
+      width: 1*;
+      min-width: 0;
+      white-space: nowrap;
+      overflow-x: hidden; /* 仅裁剪水平溢出，保留正常的单行文字高度 */
+      text-overflow: ellipsis;
+  }
+  ```
+
+---
+
+### 20. 粗体下 Unicode 几何符号变缺字方框 `▯` 与 Emoji 单色退化
+
+#### 实测现象
+1. **粗体（`font-weight: 600 / bold`）下几何字符缺字**：
+   - 在 `"Microsoft YaHei", "Segoe UI", sans-serif` 字体栈且开启 `font-weight: 600` 的标题栏（如 `Pinned ▾`、`Chats ▾`）中，Unicode 小三角符号 `▾`（`U+25BE`）实测会直接渲染为**缺字方框 `▯`**。
+2. **Unicode Emoji 退化为早期粗糙单色线条**：
+   - 直接在 HTML 中书写 `🗂`、`❐`、`🤖`、`🎤` 等 Unicode Emoji 时，Sciter 不会渲染现代彩色或细腻线性图标，而是回退到粗糙的黑白旧版符号字形。
+
+#### 正确写法
+- 若使用字符绘制折叠小箭头（如 `▼`），需用独立 `<span>` 包裹并显式重置 **`font-weight: normal;`**；
+- 导航栏、工具栏与按钮图标应统一使用**内联 `<svg>`**（配合 `stroke` / `fill` 控制颜色与线宽）以保证跨系统清晰度。
+
+---
+
+### 21. 中英文混排行内胶囊标签（`inline-block`）基线偏下坠出
+
+#### 实测现象
+- 在中文段落或列表项末尾内嵌来源引用胶囊（如 `<span class="cite-pill">daily</span>`，设置了 `display: inline-block; border: 1px solid ...; border-radius: 8px;`）时，若不指定 `vertical-align`，Sciter 默认按 `baseline` 对齐会使带边框的 `inline-block` 盒子在中文字体行高下**明显向下坠出文字中轴线**。
+
+#### 正确写法
+- 为段落内嵌的 `inline-block` 胶囊或徽章显式添加 **`vertical-align: middle;`**，即可与同行中文字形视觉居中对齐：
+  ```css
+  .cite-pill {
+      display: inline-block;
+      vertical-align: middle; /* 防止在中文字体行内向下坠出 */
+      padding: 0 7px;
+      font-size: 11px;
+      line-height: 16px;
+      border-radius: 8px;
+  }
+  ```
+
+---
+
+### 22. 鼠标按键编码差异：左键 `e.button` 为 `1`（非标准 `0`）与窄轨拖拽捕获
+
+#### 实测现象
+1. **标准浏览器习惯 `if (e.button !== 0) return;` 在 Sciter 中导致左键交互完全失效**：
+   - 在标准 Web DOM 中，鼠标左键 `e.button === 0`；但在 Sciter 5.0.3.15（对应 `sciter-x-behavior.h` 中 `MOUSE_BUTTONS` 枚举 `MAIN_MOUSE_BUTTON = 1`、`PROP_MOUSE_BUTTON = 2`）中，**鼠标左键触发 `mousedown`/`mouseup` 时 `e.button` 的值为 `1`**，右键为 `2`。
+   - 照搬 Web 写法判断 `e.button !== 0` 时，自定义滚动条拖拽、虚拟列表行/单元格点击选中等逻辑会全部直接 `return` 而静默失效（但滚轮 `wheel` 仍可正常触发）。
+2. **自定义窄轨滑块/滚动条拖拽易脱手**：
+   - 仅在窄轨道元素（如 11px 宽的自定义虚拟滚动条）上监听 `mousemove` / `mouseup` 时，鼠标高速拖动移出轨道范围后易丢失释放事件。
+
+#### 正确写法
+- 判断鼠标左键应使用 `e.button === 1`（如需同时兼容常规浏览器预览，可封装辅助判断 `e.button === 1 || e.button === 0`）；
+- 自定义滚动条/拖拽手柄在 `mousedown` 时调用 `trackEl.state.capture("strict")`（松开时 `trackEl.state.capture(false)`），并配合 `document` 级 `mousemove` / `mouseup` 作为兜底：
+  ```js
+  function isPrimaryBtn(e) {
+      return e.button === 1 || e.button === 0; // Sciter 主键为 1，标准浏览器为 0
+  }
+
+  trackEl.addEventListener("mousedown", function (e) {
+      if (!isPrimaryBtn(e)) return;
+      dragging = true;
+      if (trackEl.state && typeof trackEl.state.capture === "function") {
+          trackEl.state.capture("strict");
+      }
+      e.preventDefault();
+  });
+  ```
+
+---
+
+### 23. JS/CSS 缺失特性：`performance` 未定义、`::placeholder` 不被识别及 `:empty` 误命中 `<input>`
+
+#### 实测现象
+1. **`window.performance` 不存在**：
+   - Sciter QuickJS 未内置 Web Performance API。直接调用 `performance.now()` 会抛出 `ReferenceError: 'performance' is not defined`，导致后续脚本（如虚拟表格渲染、FPS 统计）直接中断。
+2. **CSS `::placeholder` 伪元素不被识别**：
+   - 编写 `#searchInput::placeholder { color: ...; }` 时，调试输出会报错 `unrecognized css selector`，该条 CSS 规则被引擎直接丢弃。
+3. **CSS `:empty` 会无条件命中 `<input>`**：
+   - 若试图用 `input:empty { color: ...; }` 模拟占位文字样式，由于 `<input>` 本身是空元素（无任何子 DOM 节点），Sciter 会**无论输入框内是否有输入文本都始终匹配 `:empty`**，导致实际输入的文字颜色也被覆写。
+
+#### 正确写法
+1. 性能计时与帧率采样统一使用 `Date.now()` 替代 `performance.now()`。
+2. 输入框占位提示直接使用 HTML `placeholder="..."` 属性由引擎原生渲染，**不要**在 CSS 中写 `::placeholder` 或用 `:empty` 模拟占位符颜色。
+
+---
+
+## 附录零（AI 模型必看）：强制避坑与窗口架构规范
+
+> **AI 模型必读声明**：生成、移植或重构任何基于 SciterUI（Sciter 5.x + BEMod `SciterUI.cpp`）的页面时，**必须优先严格遵守本节全部规范**。以下每条均经过真实 `BEWindow` + Win32 `WM_MOUSEMOVE` / `WM_SETCURSOR` / `SW_MAXIMIZE` 自动化压测与 60fps 录屏验证，违反其中任意一条都可能直接造成隐藏控件幽灵手型/吞点击、最大化白框闪烁、尺寸错位或边缘拉丝拖影。
+
+### 必看 1：多页切换隐藏规范（淘汰“四合一”，强制 `display: none` + `offsetHeight` / `flow: stack`）
+
+1. **严禁使用已淘汰的隐藏方案**：
+   - **严禁**仅用 `visibility: hidden`、`visibility: collapse` 或旧版“四合一（`position: relative; visibility: hidden; height: 0; overflow: hidden;`）”隐藏多页签/多面板大页面。
+   - **实测依据**：把多个大页面长期留在布局树中，`WM_SIZE`（最大化/还原）耗时会直接翻倍以上（`25ms -> 56ms+`）；且“四合一”与 `visibility: collapse` **对嵌套在子级 `position: relative` 内的 `position: absolute` 控件（如 `.gui-switch input`）依然完全无效，照样泄漏手型光标并吞掉点击**。
+2. **强制切换规范（双保险）**：
+   - 所有非激活页面/Tab 分区**一律使用 `display: none` / `display: block`**（带滑出过渡的侧滑抽屉同理：收起动画结束后切回 `display: none` 并读 `offsetHeight`，见[附录一 #9](#9-侧滑抽屉面板metro-flyout)）。
+   - 在通过 JS 把**曾经显示过**的容器 `sec` 切换为 `display: none` 时，**必须紧接着读取一次被隐藏容器自身的 `sec.offsetHeight`（或 `sec.getBoundingClientRect()`）**（注意：读取 `document.body.offsetHeight` 无效，必须读 `sec` 自身！），强制 Sciter 同步销毁内部所有 `position: absolute` 节点的 Hit-Test 包围盒：
+     ```js
+     function hideSection(sec) {
+         sec.style.display = "none";
+         var _flushHitTest = sec.offsetHeight; // 必须读取被隐藏容器自身，否则绝对定位子元素会残留手型光标/吞点击
+     }
+     ```
+   - **组件编写硬性要求**：可切换页面内的交互组件（开关、滑块、单选框、环形进度等）**应优先使用 `flow` 与 Sciter 原生 `flow: stack` 实现，严禁在页面内部滥用 `position: absolute`**（尤其是 `opacity: 0; position: absolute; cursor: pointer;` 覆盖层）；页面分区内部**禁止使用 `position: fixed`**（`fixed` 挂在视口上，即便父容器 `offsetHeight` 也无法清除）。
+
+---
+
+### 必看 2：`window-frame="extended"`（DWM 阴影模式）外壳、最大化防闪烁与边框规范
+
+1. **根壳层必需样式**：
+   - `<html window-frame="extended">` 下，`body` 必须明确声明：`margin: 0; flow: vertical; width: *; height: *; overflow: hidden;`（确保内部 `height: *` 主体区域正确伸缩）。
+   - **严禁给 `body` 设置非零 `margin`**（例如 `margin: 1px`）：`SciterUI.cpp` 会读取 `body` 的 `margin-left` 判断纯自绘阴影边距 `_shadowMargin`，`extended` 模式下误设 `margin` 会破坏原生阴影与布局逻辑。
+   - `html` 根元素的 `background` 应与默认窗口底色保持一致，避免极端尺寸变化瞬间透出异常底色。
+2. **防最大化/还原白框闪烁、残帧错位禁令**：
+   - **严禁**对根级主框架元素（`html`、`body`、`#titlebar`、侧边栏、主视口容器）设置 `transition`。
+   - **严禁**让大量页面容器在 `WM_SIZE`（最大化/还原）期间留在布局树中参与全量重排（未激活页必须 `display: none`），否则 `WM_SIZE` 阻塞绘制时会引发 DWM 白色过渡框闪烁以及还原时出现裁剪错位残帧。
+3. **四周 1px 主题色实线边框规范（如用户不要求做它则无需理会该方案）**：
+   
+   - **前提**：只有先消除 `WM_SIZE` 期间的全树重排阻塞（即使用 `SciterUI.cpp` 方案 A、非激活页 `display: none` 及 `[role="window-maximize"][window-maximized]` 局部选择器），再直接在 `body` 最外圈写 `padding: 0; border: 1px solid ...; html[window-active] body { border-color: var(--accent-color); }`，才既能贴最外边缘画实线、又在冷启动最大化时不触发 DWM/D2D 蓝色边缘拉丝拖影；
+   - 如果页面在 `WM_SIZE` 期间仍存在明显排版阻塞，DWM 会对旧表面最外圈像素做 clamp-to-edge 拉伸（此时才应避免在最外圈放置彩色边框）。
+4. **DWM 阴影模式外围拉伸热区**：
+   
+   - 窗口类重写 `事件_窗口外围被拉伸` 时，`extended` 模式不存在 `transparent` 的外围 `10px` 透明阴影区，顶部热区（如 `topMargin = dpi(4)`）与右侧热区（如 `rightMargin = dpi(7)`）必须收窄，严禁侵入标题栏右上角控制按钮或右侧滚动条。
+5. **最大化/还原图标切换写在 CSS（禁 JS `window.resize`、优先用局部选择器）**：
+   - **标准 CSS 写法**（由宿主 `SciterUI.cpp` 在 `WM_SIZE` 同步维护按钮自身属性，并在首帧 `WM_PAINT` 后延后同步 `html[window-maximized]`）：
+     ```css
+     [role="window-maximize"][window-maximized] .icon-maximize { display: none; }
+     [role="window-maximize"][window-maximized] .icon-restore  { display: block; }
+     ```
+   - 尽量使用局部选择器 `[role="window-maximize"][window-maximized]` 而非全树匹配的 `html[window-maximized] .xxx`，零 JS 监听即可零阻塞切换；同时注意 `window.addEventListener("resize")` 在 Sciter 5 中窗口最大化/还原时**不会触发**，如确需在 JS 中响应状态变化必须用 `Window.this.on("statechange", ...)`。
+
+---
+
+### 必看 3：AI 编码自检红线清单（高频易错特性速查）
+
+1. **排版**：一律用 `flow: horizontal / vertical / horizontal-flow / stack` + `width: *` + `border-spacing`；**禁止** `display: flex`、`display: grid`、`100vw/100vh`、`clamp()/min()/max()`。
+2. **三等分塌陷禁区**：**严禁**在同一元素上同时写 `width: *` 与 `margin: 0 *`（会缩为父宽 `1/3`）；居中应给父容器加 `content-horizontal-align: center;`，子容器写 `width: *; max-width: ...;`。
+3. **`flow: horizontal` 高度塌陷禁区**：无固定 `height` 的横向弹性卡片及单行省略文本，**严禁**裸写 `overflow: hidden`（须改用 `overflow-x: hidden`）。
+4. **原生表单与 `<label>` 禁区**：**严禁**对 `<input>`、`<select>` 加 `flow: horizontal`；无固定 `height` 时慎给 `<input>` 加 `box-sizing: border-box`；包裹 `display: none` `<input>` 的 `<label>` **严禁加 `behavior: clickable`**（会覆盖原生点击转发导致开关/复选框彻底切不动）。
+5. **进度条与滑块**：空子填充 `div` 必须用 `height: *`（禁 `height: 100%`、禁单子节点用 `65%%`）；原生滑块用 `input[type="hslider"]` 并留半个滑块宽度的左右 `margin`；自绘滑块禁止依赖带百分比减乘的复杂 `calc((100% - 16px) * N)`（Sciter 5 会失效），统一用三段 `flow: horizontal` 弹性比例 `[fill N*][thumb][rest (100-N)*]`，不穿模且无 `position: absolute`。
+6. **过滤与透明度陷阱**：**严禁**把 `filter: brightness()` 用于 `:hover` 提亮（Sciter 中为加性白偏移，极易变纯白块）；**严禁**使用 `pointer-events: none` 企图鼠标穿透；`<popup>` 必须放在触发 `<button>` 外部平级定义。
+7. **CSS/JS 引擎差异**：`::placeholder` 不被支持；`:empty` 会始终命中 `<input>`；`user-select: text` 无效需用 `selectable`；SVG **严禁**动态改根 `viewBox` 及在带 `opacity` 的 `<g>` 内对后代做 `transform`；左键 `e.button === 1`（非 `0`）；无 `window.performance`（用 `Date.now()`）；无 `Window.this.cursorPos()`；`window.resize` 在最大化/还原时不触发。
+
+---
+
+## 附录一：标准可复用自绘组件实现（实测精简版）
+
+> 以下组件提炼自 `$(BEInstall)\BEModExamples\SciterUI\MahApps.Metro\@可复用组件拆分\Debug`，并已在 `测试demo.exe` 中逐个渲染截图验证。代码已剥离冗余主题变量，仅保留核心结构与避坑要点。
+
+---
+
+### 1. 选择框与单选框（`.gui-check`）：圆角锯齿成因与 `box-shadow` 微羽化抗锯齿方案
+
+#### 实测截图现象与锯齿成因
+1. **为什么常规圆角方案在 Sciter 中有明显锯齿**：
+   - 在 `16×16px` 小尺寸控件上，若对选择框使用 `border-radius: 4px` 或 `2px` 粗边框，圆角拐点处会出现明显的**缺角阶梯感**；
+   - 对单选框仅设置 `border-radius: 50%; border: 1px solid ...`（或直接使用原生 `<input type="radio">`）时，圆环的上下左右四个切线过渡处会出现**肉眼可见的像素阶梯毛刺（锯齿）**，在浅色背景下尤为刺眼。
+2. **抗锯齿核心方案（经截图放大比对验证）**：
+   - **选择框（`.gui-check-box`）**：放弃大圆角，改用 **`border-radius: 1px; border: 1px solid ...`** 使四边贴合整数像素网格；内部对勾 `.gui-check-mark` 使用 **`width: 6px; height: 10px; border-right: 1.5px solid #fff; border-bottom: 1.5px solid #fff; transform: rotate(45deg); margin-top: -2px;`**。**注意**：`.gui-check-box` 与 `.gui-check-mark` 必须显式声明 `box-sizing: border-box;`（防止页面未声明全局 `* { box-sizing: border-box }` 时尺寸与旋转中心偏移），且不要将对勾改成 `4×8px` 或 `1.6px` 等非标准小数边框，否则在 Sciter 中不渲染对勾。
+   - **单选框（`.gui-radio-box`）**：在 `border-radius: 50%; border-width: 1px; background-color: transparent;` 基础上，叠加 **`box-shadow: 0 0 1px ...`（选中态深色 `0 0 1.1px`、浅色 `0 0 1.2px`）微模糊外发光**。该 `1px~1.2px` 的同色系半透明微阴影在圆环外缘充当**亚像素羽化抗锯齿层（AA Feathering）**，实测可彻底消除圆环边缘的像素阶梯毛刺。
+
+#### 精简实现代码
+```html
+<label class="gui-check">
+    <input type="checkbox" checked />
+    <span class="gui-check-box"><span class="gui-check-mark"></span></span>
+    <span>记住密码</span>
+</label>
+
+<label class="gui-check">
+    <input type="radio" name="mode" checked />
+    <span class="gui-radio-box"><span class="gui-radio-dot"></span></span>
+    <span>标准模式</span>
+</label>
+```
+```css
+.gui-check {
+    flow: horizontal;
+    content-vertical-align: middle;
+    border-spacing: 6px;
+    white-space: nowrap;
+    cursor: default;
+}
+.gui-check input[type="checkbox"],
+.gui-check input[type="radio"] {
+    display: none;
+}
+.gui-check-box,
+.gui-radio-box {
+    box-sizing: border-box;
+    display: block;
+    width: 16px;
+    height: 16px;
+    flow: stack;
+    content-horizontal-align: center;
+    content-vertical-align: middle;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background-color: rgba(255, 255, 255, 0.05);
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+/* 选择框：1px 微圆角贴合像素网格，避免 4px 圆角缺角锯齿 */
+.gui-check-box { border-radius: 1px; }
+
+/* 单选框：50% 圆角配合 1px 微阴影羽化，消除圆环像素阶梯锯齿 */
+.gui-radio-box {
+    border-radius: 50%;
+    background-color: transparent;
+    box-shadow: 0 0 1px rgba(255, 255, 255, 0.15);
+}
+.gui-check-mark {
+    box-sizing: border-box;
+    display: none;
+    width: 6px;
+    height: 10px;
+    margin-top: -2px;
+    border-right: 1.5px solid #ffffff;
+    border-bottom: 1.5px solid #ffffff;
+    transform: rotate(45deg);
+}
+.gui-radio-dot {
+    visibility: hidden;
+    opacity: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #0078d7;
+    transform: scale(0.5);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+/* 勾选/选中态 */
+.gui-check input[type="checkbox"]:checked + .gui-check-box {
+    background-color: #0078d7;
+    border-color: #0078d7;
+}
+.gui-check input[type="checkbox"]:checked + .gui-check-box .gui-check-mark {
+    display: block;
+}
+.gui-check input[type="radio"]:checked + .gui-radio-box {
+    border-color: #1c8ce3;
+    box-shadow: 0 0 1.1px #1c8ce3; /* 深色选中态 1.1px 抗锯齿羽化（浅色背景可设为 1.2px） */
+}
+.gui-check input[type="radio"]:checked + .gui-radio-box .gui-radio-dot {
+    visibility: visible;
+    opacity: 1;
+    transform: scale(1);
+}
+/* 悬停外发光 */
+.gui-check:hover .gui-check-box,
+.gui-check:hover .gui-radio-box {
+    border-color: #1c8ce3;
+    box-shadow: 0 0 0 2.6px rgba(0, 120, 215, 0.35);
+}
+/* 浅色背景适配 */
+body.theme-light .gui-check-box,
+body.theme-light .gui-radio-box {
+    background-color: #ffffff;
+    border-color: rgba(0, 0, 0, 0.35);
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.15); /* 浅色底黑边微羽化 */
+}
+```
+
+---
+
+### 2. 开关按钮与组合按钮组（`.gui-switch` & `.metro-btn-group`）
+
+#### 实测要点
+- **开关按钮（`.gui-switch`）**：与 `.gui-check` 同理，外层 `<label>` 直接用原生标签行为配合 `flow: stack;`（**切勿给 `<label>` 添加 `behavior: clickable;`**，否则会覆盖 `<label>` 原生转发给隐藏 `<input>` 的切换行为），并使用 `display: none` 隐藏 `<input type="checkbox">`（**切勿再使用 `opacity: 0; position: absolute;`**，否则当所在页面被隐藏时极易在新页面中残留手型光标并吞点击）；轨道 `.gui-switch-track` 采用正常块级排版，内部滑块圆球 `.gui-switch-knob`（`16×16px`）通过 `:checked + .gui-switch-track .gui-switch-knob { transform: translate(18px, 0); }` 实现平滑拨动。
+- **组合按钮组（`.metro-btn-group`）**：使用 `flow: horizontal; border-spacing: 0;`，相邻按钮设 `border-right: none;` 并在 `:last-child` 恢复右边框，避免中间边框叠成 `2px` 粗线。
+- **同行排版注意**：包裹开关与按钮组的水平行容器（`flow: horizontal`）必须声明 `width: *;`；HTML 文本中若含 `&` 符号且紧跟中文（如 `开关&按钮`），必须转义为 `&amp;`，否则 Sciter 解析器会将其误判为未闭合实体并吞掉后续闭合标签。
+
+#### 精简实现代码
+```html
+<label class="gui-switch">
+    <input type="checkbox" checked />
+    <span class="gui-switch-track"><span class="gui-switch-knob"></span></span>
+</label>
+
+<div class="metro-btn-group" id="viewGroup">
+    <button class="metro-btn selected">日视图</button>
+    <button class="metro-btn">周视图</button>
+    <button class="metro-btn">月视图</button>
+</div>
+```
+```css
+/* 开关按钮（去 position: absolute 与 behavior: clickable，保留 <label> 原生勾选切换且杜绝残留手型） */
+.gui-switch {
+    width: 42px; height: 24px;
+    flow: stack; cursor: pointer;
+}
+.gui-switch input {
+    display: none;
+}
+.gui-switch-track {
+    display: block;
+    width: 42px; height: 24px; padding: 3px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 12px;
+    transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.12s ease;
+}
+.gui-switch-knob {
+    display: block; width: 16px; height: 16px; border-radius: 8px;
+    background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transform: translate(0, 0); transition: transform 0.18s ease;
+}
+.gui-switch input:checked + .gui-switch-track {
+    background: #0078d7; border-color: #0078d7;
+}
+.gui-switch input:checked + .gui-switch-track .gui-switch-knob {
+    transform: translate(18px, 0);
+}
+
+/* 组合按钮组 */
+.metro-btn-group {
+    flow: horizontal; border-spacing: 0;
+}
+.metro-btn-group > .metro-btn {
+    behavior: clickable;
+    width: 80px; height: 28px; padding: 0;
+    flow: vertical; content-vertical-align: middle; content-horizontal-align: center;
+    background: #2d2d30; color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-right: none; border-radius: 0;
+}
+.metro-btn-group > .metro-btn:last-child {
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+.metro-btn-group > .metro-btn.selected {
+    background: #005a9e; border-color: #005a9e;
+}
+```
+
+---
+
+### 3. 编辑框防失焦右键菜单（`#textContextMenu`）
+
+#### 实测截图现象与设计原因
+1. **自定义 `<popup>` 右键菜单的三大焦点陷阱与应对**：
+   - 当右键点击输入框弹出 `<popup id="textContextMenu">` 时，`<popup>` 会夺走输入框焦点，引发：① 焦点发光边框消失；② 空输入框在失焦瞬间重新绘制出 `placeholder` 占位文字；③ 原有文本选区丢失。
+   - **解决方案**：在右键弹出前，给输入框打上 `[text-menu-open]` 属性维持高亮边框、缓存 `selectionStart / selectionEnd` 选区、临时保存并移除空输入框的 `placeholder` 属性；点击菜单项时先调 `target.focus()` + `target.selectRange(start, end)` 恢复选区，再执行 `target.execCommand("edit:cut" | "edit:copy" | "edit:paste" | "edit:undo" | "edit:delete-next" | "edit:selectall")`。
+
+#### 精简实现代码
+```html
+<input type="text" class="metro-input" placeholder="请输入内容..." />
+
+<popup id="textContextMenu" class="metro-context-menu">
+    <div class="context-command-item" data-cmd="undo"><span>撤销</span><span class="context-shortcut">Ctrl+Z</span></div>
+    <div class="context-menu-separator"></div>
+    <div class="context-command-item" data-cmd="cut"><span>剪切</span><span class="context-shortcut">Ctrl+X</span></div>
+    <div class="context-command-item" data-cmd="copy"><span>复制</span><span class="context-shortcut">Ctrl+C</span></div>
+    <div class="context-command-item" data-cmd="paste"><span>粘贴</span><span class="context-shortcut">Ctrl+V</span></div>
+    <div class="context-command-item" data-cmd="delete"><span>删除</span><span class="context-shortcut">Del</span></div>
+    <div class="context-menu-separator"></div>
+    <div class="context-command-item" data-cmd="select-all"><span>全选</span><span class="context-shortcut">Ctrl+A</span></div>
+</popup>
+```
+```css
+.metro-input {
+    box-sizing: border-box;
+    width: 1*; min-width: 0; height: 32px;
+    content-vertical-align: middle;
+    padding: 0 10px;
+    color: #ffffff; background: #1e1e1e;
+    border: 1px solid #555555; outline: none;
+    caret-color: #ffffff;
+    text-selection-background-color: #0078d7;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+.metro-input:hover {
+    border-color: #1c8ce3; box-shadow: 0 0 0 3px rgba(0, 120, 215, 0.35);
+}
+.metro-input:focus,
+.metro-input[text-menu-open] {
+    border-color: #0078d7; box-shadow: 0 0 0 3px rgba(0, 120, 215, 0.35);
+}
+```
+
+---
+
+### 4. 自绘下拉框与可编辑组合下拉框（`.metro-select` & `.metro-combobox`）
+
+#### 实测要点
+1. **弹出定位与宽度同步**：调用 `selectEl.popupAnchor(popupEl, 2)` 在控件正下方弹出 `<popup class="metro-select-popup">`，并在弹出前执行 `popupEl.style.set({ width: selectEl.offsetWidth + "px" })` 使下拉面板与触发框等宽。
+2. **收起防抖（`150ms` 冷却）**：当 `<popup>` 处于展开状态时，用户再次点击触发框会导致 `<popup>` 先触发 `popupdismissed` 收起、紧接着触发框收到 `mousedown` 又将其重新弹出。需在 `popupdismissed` 时记录 `dismissedTime = Date.now()`，并在 `mousedown` 中判断 `Date.now() - dismissedTime < 150` 时直接返回。
+3. **可编辑组合框（`.metro-combobox`）**：左侧为无边框透明 `<input class="combo-input">`（`width: 1*; border: none; padding: 0;`），右侧仅点击 `.select-arrow` 箭头区域时展开 `<popup>`，选择列表项后回填 `inputEl.value`。
+
+#### 精简实现代码
+```html
+<!-- 只读自绘下拉框 -->
+<div class="metro-select" id="themeSelect">
+    <span class="caption">Visual Studio Dark</span>
+    <span class="select-arrow">▼</span>
+    <popup class="metro-select-popup">
+        <div class="option-item hot" data-value="dark">Visual Studio Dark</div>
+        <div class="option-item" data-value="light">MahApps Light</div>
+    </popup>
+</div>
+
+<!-- 可编辑组合下拉框 -->
+<div class="metro-combobox" id="editableCombo">
+    <input type="text" class="combo-input" placeholder="可输入或下拉选择..." />
+    <span class="select-arrow">▼</span>
+    <popup class="metro-select-popup">
+        <div class="option-item">预设地址 192.168.1.1</div>
+        <div class="option-item">预设地址 127.0.0.1</div>
+    </popup>
+</div>
+```
+```css
+.metro-select, .metro-combobox {
+    box-sizing: border-box; behavior: none;
+    width: 1*; min-width: 0; height: 32px;
+    flow: horizontal; content-vertical-align: middle;
+    padding: 0 10px; background: #252526; color: #ffffff;
+    border: 1px solid #555555; cursor: default;
+}
+.metro-select.open, .metro-combobox.open, .metro-combobox:focus {
+    border-color: #0078d7; box-shadow: 0 0 0 3px rgba(0, 120, 215, 0.35);
+}
+.metro-select .caption {
+    display: block; width: 1*; min-width: 0; height: 100%;
+    line-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.metro-combobox .combo-input {
+    display: block; width: 1*; min-width: 0; height: 100%;
+    content-vertical-align: middle;
+    border: none !important; outline: none !important;
+    background: transparent !important; color: #ffffff; padding: 0 !important;
+}
+.select-arrow {
+    width: 12px; min-width: 12px; margin-left: 8px;
+    color: #888888; font-size: 10px; content-horizontal-align: center;
+}
+popup.metro-select-popup {
+    box-sizing: border-box; max-height: 220px; overflow-y: auto;
+    padding: 4px; flow: vertical;
+    background: #252526; border: 1px solid #0078d7;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+popup.metro-select-popup .option-item {
+    min-height: 30px; padding: 0 10px;
+    flow: horizontal; content-vertical-align: middle;
+    color: #dddddd; white-space: nowrap; cursor: default;
+}
+popup.metro-select-popup .option-item.hot,
+popup.metro-select-popup .option-item:hover {
+    background: #0078d7; color: #ffffff;
+}
+```
+```js
+function bindMetroSelect(selectEl) {
+    var captionEl = selectEl.querySelector(".caption");
+    var popupEl = selectEl.querySelector("popup");
+    var isOpen = false, dismissedTime = 0;
+
+    selectEl.addEventListener("mousedown", function (e) {
+        if (e.target.closest("popup")) return;
+        if (isOpen) { popupEl.state.popup = false; return; }
+        if (Date.now() - dismissedTime < 150) return;
+        popupEl.style.set({ width: selectEl.offsetWidth + "px" });
+        selectEl.classList.add("open");
+        selectEl.popupAnchor(popupEl, 2);
+        isOpen = true;
+    });
+    selectEl.addEventListener("popupdismissed", function () {
+        isOpen = false;
+        dismissedTime = Date.now();
+        selectEl.classList.remove("open");
+    });
+    popupEl.addEventListener("mouseup", function (e) {
+        var item = e.target.closest(".option-item");
+        if (!item) return;
+        popupEl.querySelectorAll(".option-item").forEach(function (el) { el.classList.remove("hot"); });
+        item.classList.add("hot");
+        captionEl.innerText = item.innerText;
+        popupEl.state.popup = false;
+    });
+}
+```
+
+---
+
+### 5. 自绘 DOM 滑块条（`.custom-slider`）
+
+#### 实测要点
+- 相比原生 `<input type="hslider">`（已填充轨迹染色受限），纯 DOM 自绘滑块推荐使用 **`flow: stack` 底层轨道 + 上层 `flow: horizontal` 三段弹性占位（`[fill N*][thumb 16px][rest (100-N)*]`）**：
+  - 底层 `.custom-slider-track`（`height: 8px;`）绘制灰底槽；
+  - 上层 `.custom-slider-row`（`flow: horizontal; content-vertical-align: middle;`）按 `value : (100 - value)` 把除 `16px` 圆钮外的剩余宽度直接分配给 `.custom-slider-fill`（`N*`）和 `.custom-slider-rest`（`(100-N)*`）；
+  - **为什么优于旧版 `position: absolute; left: xx%; margin-left: -8px;` 与 `calc((100% - 16px) * ratio)`**：
+    1. 旧版 `position: absolute; left: xx%; margin-left: -8px;` 在多页 `display: none` 切换环境下如果不读 `offsetHeight` 容易穿透拦截其它页控件，且在 `0%`/`100%` 会向左右穿出轨道各 `8px`；
+    2. Sciter 5 对复杂百分比表达式 `calc((100% - 16px) * ratio)` 支持失效（圆钮会卡死在 `0`）；
+    3. 三段 `N*` 弹性占位方案 **0 `position: absolute`、0 `calc()`、`0~100` 严丝合缝贴齐轨道两端不穿模**。
+  - 拖拽时调用 **`slider.state.capture(true)`** 锁定全局鼠标事件（松开时 `slider.state.capture(false)`），鼠标按圆心扣减半宽映射 `Math.max(1, rect.width - 16)`。
+
+#### 精简实现代码
+```html
+<div class="custom-slider" id="mySlider" data-value="65">
+    <div class="custom-slider-track"></div>
+    <div class="custom-slider-row">
+        <div class="custom-slider-fill" style="width: 65*;"></div>
+        <div class="custom-slider-thumb"></div>
+        <div class="custom-slider-rest" style="width: 35*;"></div>
+    </div>
+</div>
+```
+```css
+.custom-slider {
+    width: 1*; min-width: 0; height: 24px;
+    flow: stack; content-vertical-align: middle;
+}
+.custom-slider-track {
+    width: *; height: 8px;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+}
+.custom-slider-row {
+    width: *; height: *;
+    flow: horizontal; content-vertical-align: middle;
+}
+.custom-slider-fill {
+    width: 0; height: 8px;
+    background: #0078d7; border-radius: 4px 0 0 4px;
+}
+.custom-slider-rest {
+    width: 1*; height: 8px;
+}
+.custom-slider-thumb {
+    width: 16px; height: 16px;
+    background: #0078d7; border: 2px solid #ffffff; border-radius: 8px;
+    box-shadow: 0 0 3px rgba(0, 0, 0, 0.25);
+}
+.custom-slider:hover .custom-slider-thumb {
+    background: #1c8ce3; box-shadow: 0 0 0 3px rgba(0, 120, 215, 0.35);
+}
+```
+```js
+function bindCustomSlider(slider, onChange) {
+    var fill = slider.querySelector(".custom-slider-fill");
+    var rest = slider.querySelector(".custom-slider-rest");
+    var dragging = false;
+
+    function applyValue(pct) {
+        pct = Math.max(0, Math.min(100, Math.round(pct)));
+        fill.style.width = pct > 0 ? pct + "*" : "0";
+        rest.style.width = pct < 100 ? (100 - pct) + "*" : "0";
+        if (onChange) onChange(pct);
+    }
+    function updateFromX(clientX) {
+        var rect = slider.getBoundingClientRect();
+        var usable = Math.max(1, rect.width - 16);
+        applyValue(((clientX - rect.left - 8) / usable) * 100);
+    }
+    slider.addEventListener("mousedown", function (e) {
+        if (e.button !== 0 && e.button !== 1) return;
+        dragging = true;
+        slider.state.capture(true);
+        updateFromX(e.clientX);
+    });
+    slider.addEventListener("mousemove", function (e) {
+        if (dragging) updateFromX(e.clientX);
+    });
+    slider.addEventListener("mouseup", function () {
+        if (dragging) {
+            dragging = false;
+            slider.state.capture(false);
+        }
+    });
+}
+```
+
+---
+
+### 6. 线性进度条与 SVG 矢量环形进度条（`.metro-progress` & `.progress-ring`）
+
+#### 实测截图避坑要点
+1. **线性进度条（`.metro-progress`）**：
+   - 外层设置 `flow: horizontal; height: 8px; border-radius: 4px; overflow: hidden;`，内部放置 `.metro-progress-fill`（`display: block; height: *;`）与 `.metro-progress-remainder`（`display: block; width: 1*; height: *;`）。通过 JS 修改 `.metro-progress-fill` 的 `style.width = pct + "%"`（或设置弹性权重如 `75*` 与 `25*`）即可。
+2. **SVG 矢量环形进度条（`.progress-ring`）文字居中陷阱**：
+   - 环形弧线必须使用从顶部 12 点钟方向 `(24, 6)` 起笔的 `<path>`（不能用 `<circle transform="rotate(-90)">`，否则见第 13 条实测会偏移到 9 点钟）；
+   - **中心百分比文字推荐直接写在 SVG 内部**：`<text x="24" y="28" text-anchor="middle" class="progress-ring-text">75%</text>`；
+   - **若使用外部 `<span>` 覆盖在 SVG 上方**，必须给 `.progress-ring span` 显式声明 **`display: block;`**！实测若漏写 `display: block`，`<span>` 作为行内元素会导致 `content-horizontal-align: center; content-vertical-align: middle;` 完全失效，`75%` 文字会直接偏到圆环左上角！
+
+#### 精简实现代码
+```html
+<!-- 1. 线性进度条 -->
+<div class="metro-progress" id="linearProgress">
+    <div class="metro-progress-fill" style="width: 75%;"></div>
+    <div class="metro-progress-remainder"></div>
+</div>
+
+<!-- 2. SVG 矢量环形进度条 -->
+<div class="progress-ring">
+    <svg class="progress-ring-svg" width="48" height="48" viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="18" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="4" />
+        <path d="M24 6 A18 18 0 1 1 6 24" fill="none" stroke="#0078d7" stroke-width="4" />
+        <text x="24" y="28" text-anchor="middle" class="progress-ring-text">75%</text>
+    </svg>
+</div>
+```
+```css
+.metro-progress {
+    width: 1*; min-width: 0; height: 8px;
+    border-radius: 4px; overflow: hidden;
+    flow: horizontal; border-spacing: 0;
+    background: rgba(255, 255, 255, 0.12);
+}
+.metro-progress-fill {
+    display: block; height: *;
+    background: #0078d7; border-radius: 4px;
+}
+.metro-progress-remainder {
+    display: block; width: 1*; height: *; background: transparent;
+}
+
+.progress-ring {
+    width: 48px; height: 48px;
+    flow: stack; content-horizontal-align: center; content-vertical-align: middle;
+}
+.progress-ring-svg {
+    display: block;
+}
+.progress-ring-text {
+    fill: #ffffff; font-size: 10px; font-weight: 600;
+}
+```
+
+---
+
+### 7. 选项卡面板（`.metro-tabs`）
+
+#### 实测要点
+- 顶栏 `.tab-header` 采用 `flow: horizontal; border-spacing: 24px; border-bottom: 2px solid rgba(255,255,255,0.1);`；
+- 每个 `.tab-item` 添加 `behavior: clickable;` 并设置 `border-bottom: 2px solid transparent;`，激活项 `.tab-item.active` 切换为 `color: #0078d7; border-bottom-color: #0078d7;`；
+- 注意：`.tab-pane` 切换隐藏统一使用 `display: none` / `display: block`；若其内部包含 `position: absolute` 子节点，隐藏后须紧接着读取一次该 `.tab-pane` 自身的 `offsetHeight`（详见 [附录零 必看 1](#必看-1多页切换隐藏规范淘汰四合一强制-display-none--offsetheight--flow-stack)），避免绝对定位元素残留手型光标与命中热区。
+
+#### 精简实现代码
+```html
+<div class="metro-tabs" id="demoTabs">
+    <div class="tab-header">
+        <div class="tab-item active" data-tab="tab1">常规配置</div>
+        <div class="tab-item" data-tab="tab2">高级参数</div>
+    </div>
+    <div class="tab-pane active" id="tab1">常规配置内容区</div>
+    <div class="tab-pane" id="tab2">高级参数内容区</div>
+</div>
+```
+```css
+.metro-tabs { width: *; flow: vertical; }
+.tab-header {
+    width: *; flow: horizontal; border-spacing: 24px;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+    margin-bottom: 12px;
+}
+.tab-item {
+    behavior: clickable; padding: 8px 4px;
+    font-size: 13px; color: #aaaaaa; cursor: pointer;
+    border-bottom: 2px solid transparent;
+}
+.tab-item:hover { color: #ffffff; }
+.tab-item.active {
+    color: #0078d7; border-bottom: 2px solid #0078d7;
+}
+.tab-pane { display: none; width: *; }
+.tab-pane.active { display: block; }
+```
+
+---
+
+### 8. 模态对话框遮罩层（`.metro-dialog-overlay`）
+
+#### 实测要点
+- 遮罩层 `.metro-dialog-overlay` 使用 `position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 99; flow: vertical;` 铺满整个窗口容器；
+- 内部对话框 `.metro-dialog-box` 设置 **`margin: *;`**（四向弹簧外边距），在 `flow: vertical` 的遮罩层中即可实现水平与垂直双向绝对居中；
+- 底部操作栏 `.dialog-actions` 设置 `flow: horizontal; border-spacing: 10px;`，给第一个主按钮设置 **`margin-left: *;`** 即可将整组按钮推至右侧对齐。
+
+#### 精简实现代码
+```html
+<div class="metro-dialog-overlay" id="modalOverlay">
+    <div class="metro-dialog-box">
+        <div class="dialog-title">系统确认提示</div>
+        <div class="dialog-body">确定要执行当前操作吗？</div>
+        <div class="dialog-actions">
+            <button class="metro-btn metro-btn-accent" id="btnOk">确定</button>
+            <button class="metro-btn" id="btnCancel">取消</button>
+        </div>
+    </div>
+</div>
+```
+```css
+.metro-dialog-overlay {
+    display: none;
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.6); z-index: 99;
+    flow: vertical;
+}
+.metro-dialog-overlay.active {
+    display: block;
+}
+.metro-dialog-box {
+    width: 380px; margin: *; /* 四向弹簧边距自动水平垂直居中 */
+    background: #252526; border: 2px solid #0078d7;
+    padding: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.dialog-title {
+    font-size: 16px; font-weight: 600; color: #0078d7; margin-bottom: 10px;
+}
+.dialog-body {
+    font-size: 13px; color: #cccccc; margin-bottom: 20px; line-height: 1.5;
+}
+.dialog-actions {
+    width: *; flow: horizontal; border-spacing: 10px;
+}
+.dialog-actions .metro-btn:first-child {
+    margin-left: *; /* 将按钮组推向右侧 */
+}
+```
+
+---
+
+### 9. 侧滑抽屉面板（`.metro-flyout`）
+
+#### 实测要点
+- **禁止使用 `visibility: hidden` + `visibility` 过渡**：抽屉默认必须设为 `display: none;`，仅对 `transform` 做动画（`transition: transform 0.15s ease-out;`）。
+- **展开两段式触发**：同一轮把 `display` 从 `none` 切到 `block` 并同时改 `transform` 会跳过动画直接闪现；必须先加 `.is-open`（`display: block`）并读取 `flyout.offsetWidth` 提交初始位置，再加 `.active`（`transform: translate(-100%, 0)`）。
+- **收起延后隐藏并清理 Hit-Test**：关闭时先移除 `.active` 播放滑出动画，等动画结束后（用世代计数器 `token` 防止快速连续开关互相覆盖）再移除 `.is-open` 切回 `display: none`，并立即读取 `flyout.offsetHeight` 销毁内部控件 Hit-Test 包围盒。
+
+#### 精简实现代码
+```html
+<div class="metro-flyout" id="demoFlyout">
+    <div class="dialog-title">侧边设置面板</div>
+    <!-- 内部控件 -->
+    <span class="metro-btn metro-btn-danger" id="btnCloseFlyout">关闭面板</span>
+</div>
+```
+```css
+.metro-flyout {
+    box-sizing: border-box;
+    display: none;
+    position: absolute;
+    left: 100%;
+    top: 34px;
+    bottom: 0;
+    width: 320px;
+    height: *;
+    background: #2d2d30;
+    border-left: 2px solid var(--accent-color, #0078d7);
+    padding: 20px;
+    box-shadow: -5px 0 20px rgba(0, 0, 0, 0.4);
+    z-index: 90;
+    flow: vertical;
+    transform: translate(0, 0);
+    transition: transform 0.15s ease-out;
+}
+.metro-flyout.is-open { display: block; }
+.metro-flyout.active  { display: block; transform: translate(-100%, 0); }
+```
+```js
+var flyoutAnimToken = 0;
+
+function openFlyout(flyout) {
+    flyoutAnimToken++;
+    flyout.classList.add("is-open");
+    var _flushLayout = flyout.offsetWidth; // 先提交 display:block 的初始位，再触发 transform 过渡
+    flyout.classList.add("active");
+}
+
+function closeFlyout(flyout) {
+    var token = ++flyoutAnimToken;
+    flyout.classList.remove("active");
+    setTimeout(function () {
+        if (token !== flyoutAnimToken || flyout.classList.contains("active")) return;
+        flyout.classList.remove("is-open");
+        var _flushHitTest = flyout.offsetHeight; // 销毁内部控件 Hit-Test 包围盒
+    }, 165);
+}
+```
+
+---
+
+## 附录二：SVG 与高频动画渲染规范与避坑（实测精简版）
+
+> 以下条目汇总了 SciterUI 中 SVG 渲染机制与高频矢量动画的实测兼容结论：静态图标/简单微交互可使用内联 `<svg>`，高频复杂动画推荐直接采用 Direct2D `paintContent(gfx)` 即时绘制方案。
+
+---
+
+### 1. SVG 视口变换：严禁在 JS 中动态修改根 `<svg>` 的 `viewBox`（易致 Direct2D 坐标失效全白屏）
+
+#### 实测现象
+1. **常规浏览器合法操作在 Sciter 中突发白屏**：
+   - 在标准浏览器中，使用 JS 动态计算并修改 `svg.setAttribute("viewBox", "x y w h")` 是做视口自适应缩放、画布漫游拖拽（Pan & Zoom）的常见操作；
+   - 但在 Sciter 中，只要在运行期间通过 JS（如 `svg.attributes["viewBox"] = ...` 或 `setAttribute`）动态覆写根 `<svg>` 的 `viewBox` 属性，Direct2D 内部的变换矩阵与视口映射会立即失效，导致整个 SVG 画面瞬间变为空白（白屏），且脚本通常不抛出任何异常。
+
+#### 核心根因
+- Sciter 的 SVG 引擎在 DOM 初始节点载入阶段构建几何树并固化视口映射。动态覆写根 `<svg>` 的 `viewBox` 字符串并不会触发平滑的矩阵自适应重算，反而会导致原有 Direct2D 坐标映射崩溃脱轨。
+
+#### 正确写法
+1. **保持根 `<svg>` 的 `viewBox` 完全静态**：在 HTML 声明时给定基准比例（如 `viewBox="0 0 800 450"`），运行期严禁通过脚本动态篡改该属性。
+2. **需要画面超出视口无缝延展时，开启 `overflow="visible"` 并向外延展背景图层**：
+   ```html
+   <!-- 开启 overflow="visible"，并将需横贯边缘的背景元素坐标向两端扩展延伸 -->
+   <svg id="stage-svg" viewBox="0 0 800 450" overflow="visible">
+       <!-- 向外延展的背景层坐标（如 x="-400" width="1600"） -->
+       <rect x="-400" y="350" width="1600" height="150" fill="#334155" />
+       <!-- 主体视觉内容保持在 0~800 安全区域内 -->
+   </svg>
+   ```
+3. **若需实现画布缩放或平移动画，应降级在内部 `<g>` 标签上操作 `transform`**：
+   
+   - 动态缩放或平移必须作用于内部 `<g id="viewport-group">` 的 `transform="translate(...) scale(...)"`，绝不修改根 `<svg>`。
+
+---
+
+### 2. SVG 图层隔离裁切：严禁在带有 `opacity` 的 `<g>` 容器内对后代应用 `transform`（Direct2D 静态包围盒裁切陷阱）
+
+#### 实测现象
+1. **常规浏览器合法操作在 Sciter 中图元消失或被截断**：
+   - 在标准浏览器（Chrome/Firefox）中，SVG 允许在外层 `<g opacity="0.6">` 下对内部任意子元素（`<line>`、`<rect>`、`<g>`）设置动态位移 `transform="translate(x, y)"`，视觉上呈现整体半透明且平滑飞过画面的效果；
+   - 但在 Sciter 中，只要父级 `<g>` 声明了 `opacity < 1`，其内部带有 `transform` 的子元素在平移离开初始位置后会**彻底消失变隐形**！若位移较小，则仅仅与初始包围盒重叠的一小截被渲染，其余部分被**硬生生齐根裁切**。
+
+#### 核心根因（Direct2D 离屏图层包围盒机制实测证实）
+- 当 `<g>` 设置了小于 `1` 的 `opacity` 时，Direct2D 需要调用 `PushLayer(LayerParameters(bounds, ...))` 创建离屏隔离图层；
+- **Sciter 的缺陷**：在计算该 Layer 的 `bounds`（裁切裁剪框）时，**仅依据子图元静态初始坐标（Untransformed Bounding Box）**，完全没有追踪并包含子节点的 `transform` 动态矩阵！
+- **结果**：图层裁切框被硬性死锁在子元素初始静止的区域。一旦子元素通过 `transform` 移出这块静态区域，就会被 Direct2D Layer 的硬件视口裁剪矩形直接剃光，导致“明明节点存在却完全看不见”或“只露出一小截残条”。
+
+#### 正确写法与避坑法则
+1. **法则一（首选）：将 `opacity` 直接下沉到叶子图元本身**：
+   - 不要在外层包裹 `<g opacity="...">`，直接在具体元素上声明 `opacity` 或半透明色（如 `fill-opacity` / `rgba()`）：
+   ```html
+   <!-- 错误写法：子元素平移后被图层 bounds 裁切隐形 -->
+   <g opacity="0.6">
+       <line id="spd1" transform="translate(x, y)" ... />
+   </g>
+
+   <!-- 正确写法：无父级图层裁切，平移动画 100% 正常 -->
+   <g id="spd1" transform="translate(x, y)">
+       <rect width="70" height="2.5" fill="#38bdf8" opacity="0.6" />
+   </g>
+   ```
+
+2. **法则二：若需对容器整体淡入淡出，将 `transform` 提升到与 `opacity` 相同的 `<g>` 标签上**：
+   - 当 `opacity` 与 `transform` 声明在**同一个 `<g>`** 上时，Direct2D 会在 `PushLayer` 之前就将矩阵作用到整个图层，此时图层 Bounds 随之平移，绝不会发生自我裁切：
+   ```html
+   <!-- 正确写法：transform 与 opacity 位于同一节点 -->
+   <g opacity="0.8" transform="translate(150, 0)">
+       <rect width="60" height="8" fill="#e11" />
+   </g>
+   ```
+
+3. **法则三：外层包裹变换，内层声明透明度**：
+   - 如果需要两层容器组合，必须遵守 **“外层做 `transform` 位移，内层做 `opacity` 隔离”** 的层级顺序：
+   ```html
+   <!-- 正确顺序：外层位移，内层透明 -->
+   <g transform="translate(150, 0)">
+       <g opacity="0.8">
+           <rect width="60" height="8" fill="#e11" />
+       </g>
+   </g>
+   ```
+
+---
+
+### 3. 环形进度条：`conic-gradient` 不支持、SVG `<circle transform="rotate">` 起点错位
+
+#### 实测现象
+1. **`conic-gradient` 完全不渲染**：
+   - 使用 `background: conic-gradient(...)` 绘制圆环时，元素背景完全空白。
+2. **SVG `<circle>` 的 `transform="rotate(-90 cx cy)"` 配合 `stroke-dasharray` 起点异常**：
+   - 浏览器常通过对 `<circle>` 设置 `transform="rotate(-90 24 24)"` 将进度起点拨到 12 点钟方向；但在 Sciter 中该旋转与 `stroke-dasharray` 叠加后缺口位于右下角（约 4~6 点钟方向），起点严重错位。
+
+#### 正确写法
+- 使用直接从 12 点钟方向起笔的 SVG `<path>` 弧线配合 `stroke-dasharray`，外层容器使用 `flow: stack` 将百分比文字叠放在圆环中心：
+  ```html
+  <div class="ring-stack">
+      <svg width="48" height="48">
+          <path d="M 24 6 A 18 18 0 1 1 23.99 6" fill="none" stroke="#e5e7eb" stroke-width="4" />
+          <path d="M 24 6 A 18 18 0 1 1 23.99 6" fill="none" stroke="#10b981" stroke-width="4"
                 stroke-dasharray="79 34" />
       </svg>
       <span>70%</span>
   </div>
   ```
   ```css
-  .progress-ring {
-      width: 44px;
-      height: 44px;
+  .ring-stack {
+      width: 48px; height: 48px;
       flow: stack;
       content-horizontal-align: center;
       content-vertical-align: middle;
   }
-  .progress-ring span { margin: *; }
-  ```
-- 时间线使用普通容器的 `border-left` 绘制主线，节点使用普通项目的 `::before`，并给项目设置 `position: relative` 和明确偏移：
-
----
-
-## 19. 骨架屏扫光与渐变动画 (Skeleton Sweep / Gradient Animation)
-
-### ❌ 不支持 / 兼容差
-
-- **对 `linear-gradient` 进行 `background-position` / `background-size` 的 CSS 动画**：
-  - 在 Sciter 5.0.3.15 引擎中，`linear-gradient` 被作为填充背景色（`background-color` 变体）处理，而不是可平铺/可定位的 `background-image`。因此在 `@keyframes` 中试图修改 `background-position` 不会产生移动效果（动画呈完全静态卡死状态）。
-  - 无论渐变方向使用 `90deg`、`to right` 还是 Sciter 原生的 `left` 关键词，结果均相同。
-
-- **`::before` 伪元素 + `transform: translate(...)` 扫光**：
-  - 虽然 Sciter 支持 `::before` 伪元素和 `transform: translate()` 静态属性，但在 `@keyframes` 动画中对伪元素施加 `transform: translate()` 动画**不会生效**（伪元素保持静止不动，完全无动画效果）。
-
-- **`opacity` 呼吸动画**：
-  - `@keyframes` 中对 `opacity` 做呼吸脉冲（0.4 ↔ 1）在 Sciter 中可以生效，但只能产生整体明暗闪烁，无法实现水平方向的扫光/滑过效果。
-
-### 推荐的 Sciter 兼容写法
-
-- **使用 JavaScript `requestAnimationFrame` 逐帧更新 `element.style.background` 渐变**：
-  - CSS 仅保留简单静态背景色；
-  - JS 每帧计算高亮中心位置，拼接新的 `linear-gradient(to right, ...)` 字符串，直接赋值给元素的 `style.background`；
-  - 这与 Sciter 中 JS 驱动进度条动画（`style.width`）是同一机制，已验证可靠。
-
-  ```css
-  /* CSS：仅静态背景 */
-  .gui-skeleton {
-      width: *;
-      height: 10px;
-      border-radius: 5px;
-      background: rgba(255,255,255,0.10);
-  }
-  body.theme-light .gui-skeleton { background: rgba(0,0,0,0.08); }
-  ```
-
-  ```javascript
-  /* JS：requestAnimationFrame 驱动扫光 */
-  function updateSkeletonShimmer() {
-      if (!globalAnimEnabled) return;
-      var t = (Date.now() % 800) / 800;
-      var center = t * 140 - 20;
-      var half = 40;
-      var s1 = Math.max(0, Math.min(100, center - half));
-      var s2 = Math.max(0, Math.min(100, center));
-      var s3 = Math.max(0, Math.min(100, center + half));
-
-      var isLight = document.body.classList.contains("theme-light");
-      var base = isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.15)";
-      var hi   = isLight ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.30)";
-
-      var grad = "linear-gradient(to right, " +
-          base + " " + s1 + "%, " + hi + " " + s2 + "%, " + base + " " + s3 + "%)";
-
-      var els = document.getElementsByClassName("gui-skeleton");
-      for (var i = 0; i < els.length; i++) {
-          els[i].style.background = grad;
-      }
-      requestAnimationFrame(updateSkeletonShimmer);
-  }
-  requestAnimationFrame(up        margin: 12px * 0 *; /* 核心：左右 margin 设为 *，弹簧边距使按钮组在卡片内水平居中 */
-    }
-    ```low` 容器内的文本标签单独添加顶边距补偿（`margin-top: 4px;`），使文本中轴与后方带边框/内边距的高尺寸组件完美居中对齐：
-  ​```css
-  .demo-row.wrap-row .demo-label {
-      margin-top: 4px;
-  }
+  .ring-stack span { margin: *; }
   ```
 
 ---
 
-## 20. DOM `insertBefore` 的直接父子节点层级校验
-
-### ❌ 不支持 / 兼容差
-- **跨层级子节点作为 `insertBefore` 的参照节点**：
-  - 在标准浏览器中，调用 `parent.insertBefore(newChild, target)` 时如果 `target` 不是 `parent` 的直接子节点，浏览器可能会报错或静默处理。
-  - 在 Sciter DOM 引擎中，若 `insertBefore` 的第二个参数参照节点不是主容器的**直接一级子节点**（例如传入了 `.titlebar-left` 内部深层的 `.titlebar-title`），Sciter 会自动退化为 `appendChild(newChild)`，将元素直接追加到父容器的最后一个节点位置（例如将菜单栏错误挂到右侧窗口控制按钮区之后，造成按钮位置颠倒）。
-
-### 推荐的 Sciter 兼容写法
-- 动态移动/插入 DOM 节点时，务必使用主容器的**直接一级子节点**作为 `insertBefore` 的参照物：
-  ```javascript
-  var target = titlebar.querySelector('.titlebar-drag-region') || titlebar.querySelector('.titlebar-controls');
-  if (target) titlebar.insertBefore(menubar, target);
-  ```
-
----
-
-## 21. 现代 CSS 语法的使用原则
-
-### ❌ 不支持 / 兼容差
-
-- **默认认为浏览器新语法都可用**：
-  - CSS 自定义属性、复杂 `calc()`、`clamp()`、`min()`/`max()` 函数、Grid、浏览器私有伪元素、滤镜和遮罩都不应直接作为 Sciter 5 核心布局依赖。
-- **用一套高度抽象的主题变量覆盖所有组件**：
-  - 某些现代变量和嵌套计算即使能解析，也可能在 Sciter 版本、控件 behavior 或动态状态下表现不一致。
-
-### 推荐的 Sciter 兼容写法
-
-- 当标准 CSS 在目标 Sciter 版本中实测不兼容时，可按具体需求选用下列已验证的 Sciter 属性；不要求每个页面或容器都使用：
-  - `flow`（仅在需要替代标准 Flexbox 时）
-  - `width: *` / `width: 1*`
-  - `height: *`
-  - `border-spacing`
-  - `content-vertical-align`
-  - `content-horizontal-align`
-  - `behavior`
-  - `@set` 滚动条
-  - `<popup>` 与元素 `popup()` API
-- 主题颜色使用明确的类选择器覆盖：
-  ```css
-  .panel { background: #111522; color: #e8ecf1; }
-  body.theme-light .panel { background: #fff; color: #111827; }
-  ```
-- 新属性先做最小独立样例验证，再放进复杂页面。若某视觉效果不是核心功能，应准备由边框、背景色、普通 SVG 或显式 DOM 结构实现的降级方案。
-
----
-
-
-## 22. 文本节点可选中 (Selectable Text)
-
-### ❌ 不支持 / 兼容差
-- **在普通 `div` 或 `span` 上仅使用 CSS `user-select: text` 尝试使其可选中**：
-  - 在现代浏览器中，通过 CSS 即可让任意区块的文本变为可通过鼠标框选或复制的状态。
-  - 在 Sciter 中，常规文本默认是不可选中的。单纯使用 CSS 有时不足以实现稳定的文本高亮选取与复制，甚至在非表单元素上使用特定 behavior 也很难完美响应用户的选中需求。
-
-### 推荐的 Sciter 兼容写法
-- **直接使用 `selectable` 属性**：
-  - Sciter 提供了一个特有的原生 HTML 属性 `selectable`。如果你需要一个日志输出框、代码块或普通长文本允许用户用鼠标选中并使用 `Ctrl+C` 复制，最简单且 100% 可靠的方式是直接在标签上增加该属性。
-    ```html
-    <!-- 推荐：带有 selectable 属性，内部文本自动支持划选和右键/快捷键复制 -->
-    <div class="ipc-log" id="ipcLog" selectable>
-        【系统】这是一条可以被用户选中的日志文本...
-    </div>
-    ```
-
----
-
-## 23. 频繁触发的动画与 CPU 飙升 (Concurrent Animations & CPU Leaks)
-
-### ❌ 不支持 / 兼容差
-- **在 `requestPaint` 动画未执行完毕时直接被打断丢弃（产生悬空重绘死循环）**：
-  - 当你在 JS 中使用 `element.animate` 并在回调中调用 `element.requestPaint()` 时，如果用户高频点击（如狂点“切换主题”），会导致旧的动画 Promise 没走完，新动画就叠加了上来。
-  - 在 Sciter 的特定渲染层（如 WARP 软渲染模式），如果旧的渲染回调没有被显式释放且 `animate` 没有返回 `false` 中断，系统会在后台同时运行多个死循环动画帧。这会导致界面的持续重绘，从而让 **CPU 占用率飙升且居高不下（即 CPU 泄漏）**。
-
-### 推荐的 Sciter 兼容写法
-- **引入“动画世代计数器 (Generation Counter)”并妥善清理（如果是全局一次性启动动画且后续无重复使用的那种则可不必引入）**：
-  
-  - 对于可被打断的全局持续动画，必须引入一个计数器来标识当前的最新一次动画。
-  - 在动画的每一帧中，首先校验计数器是否匹配。如果不匹配，说明此动画已经过时，必须立刻返回 `false` 中断，并停止一切关联的 `requestPaint`。
-    ```javascript
-    var animGen = 0; 
-    async function playInterruptibleAnimation() {
-        var myGen = ++animGen; // 每次调用，世代 +1
-        var rootEl = document.documentElement;
-        
-        rootEl.paintForeground = function(graphics) {
-            if (myGen !== animGen) return; // 拦截旧的 paint 回调
-            // 绘制逻辑...
-      };
-  
-        var stepFn = function (progress) {
-            if (myGen !== animGen) return false; // 世代不匹配，返回 false 强制终止旧动画！
-            rootEl.requestPaint();
-            return true;
-      };
-  
-        try {
-            await rootEl.animate(stepFn, { duration: 300 });
-        } finally {
-            if (myGen === animGen) {
-                // 只有最新世代的调用，才有资格清理残局，避免把正在执行的新动画给清空了
-                rootEl.paintForeground = null;
-            }
-        }
-    }
-    ```
-
----
-
-## 24. 原生弹出菜单的坐标漂移与点击穿透 (Popup Positioning & Hit-Testing Bugs)
-
-### ❌ 不支持 / 兼容差
-- **在 `<button>` 等排版容器内部嵌套定义 `<popup>` 并使用 `.popup()`**：
-  - 虽然 Sciter 支持通过 JS 的 `element.popup(popupEl)` 来将任意 DOM 元素提升为原生弹出窗口，但如果你将 `<popup>` 元素作为子节点**嵌套**在 `flex` 或 `flow` 容器（如菜单栏的 `<button>`）内部，当频繁、极速地在不同菜单之间滑动切换时，引擎的层回收动画和父级排版流的计算极易发生冲突。此时，原本用于锚定位置的按钮坐标在引擎内部可能被误判为 `0,0`，导致弹窗诡异地飞到窗口的最左上角（或根容器起点）。
-- **使用 `setTimeout(fn, 1)` 在 `popupdismissed` 后立刻弹新菜单**：
-  - Sciter 中销毁一个原生弹出窗口（Layered Window）是一个需要跨越渲染线程周期的底层操作。如果旧菜单刚触发关闭，JS 立刻通过 1 毫秒的 `setTimeout` 强制弹出一个新菜单，系统可能来不及刷新布局树并重置弹窗上下文矩阵。
-- **排版间隙与透明背景引发的点击穿透 (Hit-Test Leak)**：
-  - 如果在 `flow` 布局中使用了 `border-spacing` 产生间隙，或者你的菜单项 `.ctx-item` 没有任何背景色，鼠标的点击会直接穿透这些透明区域（Ghost Click），点到菜单下方的底层 `document` 上。底层的全局点击事件响应了关闭菜单的逻辑，使得菜单瞬间消失，引发了“菜单点击直接失效”的假象。
-
-### 推荐的 Sciter 兼容写法
-必须采用以下 **“三管齐下”** 的组合防御手段，才能实现如丝般顺滑且坐标绝对准确的菜单栏：
-
-1. **DOM 彻底解绑（移出排版容器）**：
-   - 所有的 `<popup>` 菜单元素都必须写在 HTML 结构的末尾（比如 `<nav>` 外侧或闭合标签前），与它们所要依附的 `<button>` 成为平级兄弟，而绝对不能嵌套在按钮“肚子”里。这样它们完全游离于排版流之外，坐标计算才不受干扰。
-   ```html
-   <nav class="menubar">
-       <button data-menu="file">文件</button>
-       <!-- 将 popup 从 button 内移出 -->
-       <popup id="fileMenu">...</popup>
-   </nav>
-   ```
-
-2. **使用渲染帧锁步切换 (`requestAnimationFrame`)**：
-   - 在处理前一个菜单的 `popupdismissed`（销毁通知）并准备挂载下一个菜单时，废弃任何人为的 `setTimeout`，严格等待下一个渲染帧。这确保引擎在底层完成了上一个弹窗的物理销毁，再执行下一次锚定计算：
-   ```javascript
-   function onMenuBarPopupDismissed() {
-       if (pendingMenuBarOpen) {
-           var next = pendingMenuBarOpen;
-           pendingMenuBarOpen = null;
-           requestAnimationFrame(function () {
-               showMenuBarDropdown(next.key, next.anchor);
-           });
-       }
-   }
-   ```
-
-3. **弹出前强制刷新布局矩阵 (Force Layout Flush)**：
-   - 在调用原生的 `.popup()` 前，使用 `getBoundingClientRect()` 主动刺探一下触发元素。这行代码虽然看似废话，但在 Sciter 底层会立刻强制触发布局矩阵的更新，确保下一秒引擎提取到的绝对坐标绝对精准：
-   ```javascript
-   anchorItem.getBoundingClientRect(); // 核心：强制刷新目标锚点元素的物理坐标
-   anchorItem.popup(menu, "bottom-left");
-   ```
-
-4. **显式拦截命中测试并赋予按钮生命周期**：
-   - 保持使用标准的 `click` 事件处理命令。在 CSS 中，为菜单项强制附加 `background: transparent;`（让透明区域也能阻挡并捕获鼠标点击，防止穿透）。
-   - 同时附加 `behavior: clickable;`，让普通 `div` 拥有完整的按钮点击生命周期与事件触发保证：
-   ```css
-   .ctx-item {
-       behavior: clickable;      /* 强制赋予点击生命周期 */
-       background: transparent;  /* 填补 hit-test 空洞，防止点击穿透到底层 */
-   }
-   ```
-
----
-
-## 25. 复合容器中的 `behavior: button` 与 `width: 1*` 文本截断陷阱
-
-### ❌ 不支持 / 兼容差
-
-- **在包含多子节点（如文本 + 徽章）的布局容器上挂载 `behavior: button`**：
-  - 在 Sciter 中，给包含多个 `span` 的排版容器（如侧边栏菜单项 `div.nav-item`）挂载 `behavior: button` 时，Sciter 底层的 C++ 按钮行为引擎会强制接管并覆盖其子节点的文本渲染逻辑，导致子节点文本（如菜单标题）不显示。
-- **`flow: horizontal` 弹性布局下 `width: 1*` + `white-space: nowrap` 导致文本宽度算为 0px**：
-  - 在横向排版（`flow: horizontal`）中，若给子级文本节点设置了 `width: 1*;`（占满剩余宽度）并配合 `white-space: nowrap;` 阻止换行，如果不显式指定 `min-width: 0;`，Sciter 的第一轮尺寸度量（measure pass）会将 `width: 1*` 的宽度误计算为 **`0px`**，表现为菜单标题文字彻底消失，仅剩右侧固定宽度的图标或 Badge 标签。
-
-### 推荐的 Sciter 兼容写法
-
-- **避开容器级的 `behavior: button`**：
-  - 侧边栏菜单或复合列表项保持普通的 DOM 容器属性，通过 CSS 的 `cursor: pointer` 或 `behavior: clickable;` 来提供点击反馈，不要直接在多子节点的父级 `div` 上使用 `behavior: button`：
-    ```css
-    .nav-item {
-        width: *;
-        height: 38px;
-        flow: horizontal;
-        border-spacing: 6px;
-        content-vertical-align: middle;
-        cursor: pointer; /* 推荐：替代父级的 behavior: button */
-    }
-    ```
-- **弹性文本节点补齐 `min-width: 0` 和颜色继承**：
-  - 为所有在 `flow: horizontal` 下需要分配剩余宽度的文本 `span` 统一加上 `min-width: 0;` 和 `color: inherit;`，防止宽度被解析为 `0`：
-    ```css
-    .nav-title {
-        width: 1*;
-        min-width: 0;     /* 核心：防宽度计算为 0px */
-        color: inherit;   /* 确保在 :hover 或 .active 选中高亮时正确继承父级文本色彩 */
-    }
-    ```
-
----
-
-## 26. 按钮内部文字双向居中与按钮组容器水平居中
-
-### ❌ 不支持 / 兼容差
-
-- **按钮内部文字偏下/偏左（只依赖 `line-height` 或 `text-align: center`）**：
-  - 在 Sciter 中，给 `<button>` 或 `.btn` 元素单纯设置 `height` 与 `line-height` 试图垂直居中文本时，字体基线容易发生向上或向下偏移，甚至边缘文字被裁切。
-- **按钮组在父卡片中靠左倾斜（依赖 Web 的 `justify-content: center` 或 `text-align: center`）**：
-  - 在 `flow: vertical` 的父容器卡片中，包裹多个按钮的 `.btn-group` 使用 Web 浏览器的 `justify-content: center` 无法触发水平居中，导致按钮整体偏左。
-
-### 推荐的 Sciter 兼容写法
-
-- **按钮内部文字“水平+垂直”双向居中**：
-  - 当普通按钮对齐方式在目标版本中表现异常而选择 `flow` 方案时，同时声明 `flow: horizontal;` 并配套使用 Sciter 的内容对齐指令：
-    ```css
-    button, .btn {
-        behavior: button;
-        flow: horizontal;                 /* 核心：声明横向弹性流 */
-        content-vertical-align: middle;   /* 核心：文字垂直居中 */
-        content-horizontal-align: center; /* 核心：文字水平居中 */
-        height: 32px;
-        padding: 0 14px;
-    }
-    ```
-- **按钮组容器在父级卡片中的水平居中**：
-  - 在包裹按钮组的 `.btn-group` 上声明 `flow: horizontal;`，并利用 Sciter 独特的**星号 `*` 弹簧边距**机制（`margin-left: *; margin-right: *;`）实现容器绝对水平居中：
-    ```css
-    .btn-group {
-        flow: horizontal;
-        border-spacing: 8px;
-        margin: 12px * 0 *; /* 核心：左右 margin 设为 *，弹簧边距使按钮组在卡片内水平居中 */
-    }
-    ```
-
----
-
-## 27. 弹性按钮与内容自适应徽章要分别处理宽度
-
-### ❌ 不支持 / 兼容差
-
-- 在 `flow: horizontal-flow`、`width: 1*` 或空间紧张的卡片中，让操作按钮完全依赖文字固有宽度。
-- 反过来，给徽章、状态标签统一设置较大的固定 `min-width`，会让短文本也被拉成整条色块，失去标签随内容收缩的语义。
-
-### 推荐的 Sciter 兼容写法
-
-- 操作按钮设置可控的最小宽度与双向内容居中；同组按钮应当是彼此独立的一级兄弟节点，并确保组宽等于各项宽度之和，不超过卡片内容区：
-  ```css
-  .action-btn {
-      behavior: button;
-      min-width: 76px;
-      white-space: nowrap;
-      flow: horizontal;
-      content-horizontal-align: center;
-      content-vertical-align: middle;
-  }
-  .button-group { width: 240px; flow: horizontal; border-spacing: 0; }
-  .button-group > .action-btn { width: 80px; min-width: 80px; }
-  ```
-- 徽章和状态标签使用内容宽度，并取消固定最小宽度；`white-space: nowrap` 防止中文被拆行：
-  ```css
-  .badge {
-      display: block;
-      width: max-content;
-      min-width: 0;
-      white-space: nowrap;
-      padding: 2px 8px;
-  }
-  ```
-
----
-
-## 28. SVG 环形进度不要依赖浏览器式 transform 起点旋转
-
-### ❌ 不支持 / 兼容差
-
-- 在 `<circle>` 上使用 `transform="rotate(-90 24 24)"` 配合 `stroke-dasharray` 调整进度起点。
-- 部分 Sciter 版本不会按浏览器 SVG 规则应用该旋转，结果是进度缺口和起点方向错位。
-
-### 推荐的 Sciter 兼容写法
-
-- 对固定比例的环形进度直接使用从 12 点方向开始的 SVG `path`；动态比例则由 JS 计算弧线路径，不依赖 SVG transform：
-  ```html
-  <path d="M24 6 A18 18 0 1 1 6 24" fill="none" stroke="#0078d7" stroke-width="4" />
-  ```
-
----
-
-## 29. `display: none` 容器内的 `position: absolute` 子元素仍参与 Sciter 命中测试 (Hit-Test)
-
-### ❌ 不支持 / 陷阱写法
-
-- **侧滑抽屉场景**：为追求 CSS `transition: right` 侧滑过渡动画，将未激活的抽屉设为 `display: block; visibility: hidden; right: -322px;` 常驻渲染在窗口外部。
-- **多页面切换场景**：使用 `display: none` 隐藏非活跃 Tab / Section 容器，但容器内部含有 `position: absolute`（如自定义滑块滑块圆点 `.custom-slider-thumb`）或 `position: relative` + `overflow: hidden` 的子元素。
-- **Sciter 命中测试陷阱**：在 Sciter UI 中，即使父容器设为 `display: none`，其内部的 `position: absolute` 子节点**在某些渲染路径中依然保留了物理包围盒参与命中测试（Hit-Test / 鼠标悬停仲裁树）**。同样，`visibility: hidden` 的绝对定位节点也会保留命中测试包围盒。这会导致主界面上出现隐形阻挡图层，吃掉下方控件的 Hover、Click 等交互事件。
-
-### 推荐的 Sciter 兼容写法
-
-- **侧滑抽屉 / Flyout 平滑双向动画方案**：基准位置设为 `left: 100%`（完全置于窗口外），结合 `box-sizing: border-box` 与 `transform: translate(-100%, 0)`，实现与窗口右边缘 100% 精确对齐的双向平滑侧滑：
-  ```css
-  .flyout {
-      box-sizing: border-box;
-      display: block;
-      position: absolute;
-      left: 100%;                  /* 基础基准 100% 置于窗口屏幕右侧之外 */
-      top: 34px;
-      bottom: 0;
-      width: 320px;
-      height: *;
-      visibility: hidden;
-      transform: translate(0, 0);
-      transition: transform 0.24s ease, visibility 0.24s ease;
-  }
-  .flyout.active {
-      visibility: visible;
-      transform: translate(-100%, 0);  /* 展开：按自身 100% 宽度向左滑入，与窗口右边缘完美对齐 */
-  }
-  ```
-- **多页面 / Tab 切换场景（核心方案）**：`display: none` 和 `pointer-events: none` 均**无法**阻止 Sciter 对内部 `position: absolute` 子元素的命中测试。**Sciter 不支持 `pointer-events` CSS 属性。** 正确方案是使用 **`visibility: hidden` + `height: 0` + `overflow: hidden`** 物理裁剪三合一，将隐藏容器的裁剪矩形压缩为零，彻底剪切掉绝对定位子元素的 Hit-Test 包围盒：
-  ```js
-  // 隐藏 — 物理裁剪三合一
-  sec.style.visibility = "hidden";
-  sec.style.height = "0px";
-  sec.style.overflow = "hidden";
-  // 显示 — 恢复
-  sec.style.visibility = "visible";
-  sec.style.height = undefined;   // 清除内联样式，恢复 CSS 默认值
-  sec.style.overflow = undefined;
-  ```
-  HTML 初始化时，除了默认激活显示的第一个 View 容器外，所有默认隐藏的 Section 容器必须在 HTML 上显式标注物理裁剪三合一（对应 `index.html` 的实测规范）：
-  ```html
-  <!-- 默认激活显示的容器 -->
-  <div class="section-container" id="secOverview">
-  <!-- 所有默认隐藏的容器 -->
-  <div class="section-container" id="secButtons" style="visibility:hidden;height:0;overflow:hidden;">
-  ```
-- **全屏 Modal 遮罩对话框场景（补充规则）**：对于无滑动动画需求、常驻置于根节点的全屏遮罩 Modal 对话框（如 `.metro-dialog-overlay`），可以直接使用 `display: none`（隐藏）与 `display: block`（激活显示）控制。遮罩层覆盖全屏时不需要进行 `height: 0` 物理裁剪。
-  
-  > **为什么不用 `display: none` 做 Tab 切换？** 因为 Sciter 在 `display: none` 的父容器中，其 `position: absolute` 子元素的 Hit-Test 包围盒仍然会残留在鼠标仲裁树中。而 `height: 0` + `overflow: hidden` 会将父容器的物理裁剪矩形压为零，Sciter 引擎无法在这个零高度区域内为任何子元素生成命中区域。
-
----
-
-## 30. 自定义右键菜单的光标定位、焦点与命令命中
-
-### ❌ 不支持 / 兼容差
-
-- 部分 Sciter 宿主在 `selectable` 文本上触发 `contextmenu` 时，`clientX/clientY` 与 `x/y` 都可能返回 `0`，直接用这些值定位会让菜单飞到窗口左上角。
-- 用 `<popup>` 承载输入框编辑菜单时，弹出的独立 mouse-modal 窗口会接管焦点。菜单虽然能显示并收到 `click`，原输入框的编辑命令却可能因焦点或选区已经丢失而没有效果。
-- 在 `<popup>` 子项和文档之间重复绑定 `mousedown`、`mouseup`、`click`，还可能被弹层自动关闭时序截断，表现为菜单能点燃但命令处理器不执行。
-
-### 推荐的 Sciter 兼容写法
-
-- `contextmenu` 只负责 `preventDefault()`；右键按下状态可在 `mousedown` 阶段处理。
-- 不要用日志框自身作为定位锚点，也不要因为事件坐标异常而退化成固定坐标。调用 `Window.this.cursorPos()` 取得当前光标相对窗口客户区的位置。普通展示型弹层仍可使用 `element.popup(popup, { anchorAt:7, popupAt:7, x, y })`，Sciter 会在接近屏幕边缘时自动调整弹层位置。
-- `Window.this.cursorPos()` 不可用时，再依次回退到事件的 `windowX/windowY` 与 `clientX/clientY`。`screenX/screenY` 是桌面坐标，不能未经坐标系转换直接传给 `popup()` 的 `x/y`。
-- 需要作用于输入框选区的菜单，优先使用根节点下的页面内绝对定位层，而不是独立 `<popup>`。先显示菜单测量宽高，将窗口坐标减去 `document.body.getBoundingClientRect()` 的原点转换成页面坐标，并把 `left/top` 限制在 `body.offsetWidth/offsetHeight` 内。
-- 页面内菜单在父节点统一处理 `mousedown`，立即 `preventDefault()` 并执行命令，可避免菜单本身抢走输入焦点。用 `keyup` 与左键 `mouseup` 保存选区快照，右击后执行命令前通过 `edit.selectRange()` / `textarea.selectRange()` 恢复选区。
-- 关闭页面内菜单不要只监听冒泡阶段的 `click`：Sciter 的原生 behavior 或业务控件可能提前停止冒泡。应在 `document` 的捕获阶段监听 `mousedown`，命中菜单外部就立即隐藏；命中菜单内部则保留，让菜单自身先执行命令。
-
----
-
-## 31. 选择框优先用显式 DOM 绘制；明暗过渡不要污染主题色切换
-
-### ❌ 不支持 / 兼容差
-
-- 直接用 `radial-gradient` 近似单选圆点。部分 Sciter 宿主的渐变边缘与居中结果不稳定，容易重新出现发虚或圆点偏移。
-- 在 16px 复选框内使用 `2px` 边框旋转成勾会过于粗壮，`4×8px`、`1px` 又会显得细小。本次实测 `6×10px`、`1.5px` 双边框更均衡；外框需要偏硬朗时使用 `1px` 圆角。
-- 指望 CSS 变量自动进入 base64 SVG。数据 URI 内部是独立 SVG 文档，外层的 `var(--accent-color)` 不会自动改变其中的 `fill`。
-- 永久给全页面添加颜色 `transition`。这样明暗主题会渐变，但用户点击主题色圆点时也会拖泥带水地过渡。
-
-### 推荐的 Sciter 兼容写法
-
-- 页面结构允许调整时，保留隐藏的原生 `input` 负责状态和表单语义，外观由相邻 DOM 节点绘制。单选框使用内层圆形节点；复选勾使用细边框旋转，不需要背景图、base64 或 SVG，并且可以直接继承主题变量：
-  ```html
-  <label class="gui-check">
-      <input type="checkbox" checked>
-      <span class="gui-check-box"><span class="gui-check-mark"></span></span>
-      <span>选项</span>
-  </label>
-  ```
-  ```css
-  .gui-check input { display:none; }
-  .gui-check-mark {
-      display:none;
-      width:6px;
-      height:10px;
-      border-right:1.5px solid #fff;
-      border-bottom:1.5px solid #fff;
-      transform:rotate(45deg);
-  }
-  input:checked + .gui-check-box { background-color:var(--accent-color); }
-  input:checked + .gui-check-box .gui-check-mark { display:block; }
-  ```
-- 只有目标宿主对细边框旋转的抗锯齿确实不稳定、或 HTML 结构完全不能调整时，再回退到已经验证的 base64 SVG；不要用渐变近似 SVG。
-- 不要使用 `body.theme-transitioning *` 再配合 `offsetWidth` 强制全页布局。它会让整棵 DOM 同时建立过渡并重算样式，短动画也会产生明显停顿。只给窗口背景、标题栏、侧边栏、主视图和可见卡片等少数大表面设置约 `55ms` 的常驻颜色过渡，JS 直接切换主题类：
-  ```css
-  body,
-  .metro-titlebar,
-  .metro-sidebar,
-  .main-viewport {
-      transition:background-color .055s linear,
-                 color .055s linear,
-                 border-color .055s linear;
-  }
-  ```
-  ```js
-  document.body.classList.toggle("theme-light");
-  ```
-- 主题色切换如果必须完全即时，可在修改 `data-accent` 的一次强制布局期间临时使用有范围的 `transition:none`；不要重新对全 DOM 添加长时间过渡。
-
----
-
-## 32. 自定义下拉框要区分悬停、按下和弹层已打开状态
-
-- 只写 `.select:hover` 时，按下后原生 `<popup>` 脱离锚点，锚点可能立即丢失悬停反馈，看起来像没有点燃态。
-- 使用三个短状态：`:hover` 切到 `--accent-hover` 并显示主题光晕，`:active` 切到 `--accent-active`，调用 `popup()` 前给锚点添加 `.open`；在锚点或弹层的 `popupdismissed` 中移除 `.open`。
-- 箭头的颜色和旋转跟随 `.open`，过渡控制在 `80–100ms`，既能看见反馈，又不会拖慢弹层出现：
-  ```css
-  .select { transition:background-color .1s, border-color .1s, box-shadow .1s; }
-  .select:hover { border-color:var(--accent-hover); box-shadow:0 0 0 3px var(--accent-glow); }
-  .select:active { border-color:var(--accent-active); }
-  .select.open .arrow { color:var(--accent-color); transform:rotate(180deg); }
-  ```
-
----
-
-## 33. High DPI 下的整窗快照与百叶窗动画
-
-本节来自 `仿QQ启动特效` 在 Sciter 5.0.3.15、Windows 125% 缩放下的实际排查。动画使用 `Graphics.Image` 截取整窗，再在 `document.documentElement.paintForeground` 中按条带绘制。问题表面上像窗口放大、右侧被截断或出现白色外圈，实际是快照尺寸、DOM 布局时机和阴影遮罩三套状态没有统一。
-
-### 1. DPI 必须从正确的对象读取
-
-- `getBoundingClientRect()`、条带路径以及 `gfx.draw()` 的目标矩形使用 DIP。
-- `new Graphics.Image(width, height, element)` 的画布宽高必须使用物理像素，即 DIP 乘当前缩放比。
-- 在 Sciter 5.0.3.15 中，`Window.this.devicePixelRatio` 实测为 `undefined`，而 `window.devicePixelRatio` 在 125% 缩放下正确返回 `1.25`。只读取前者并回退到 `1`，不会抛异常，却会静默生成尺寸错误的快照：`540×400` 的窗口等效按约 `432×320` 的布局宽度重排，固定宽度栏占比变大，最终表现为标签竖排、控件放大和右侧被裁掉。
-
-推荐统一封装：
-
-```js
-function captureRoot(root) {
-    const rect = root.getBoundingClientRect();
-    const ratio = window.devicePixelRatio ||
-                  Window.this.devicePixelRatio || 1;
-
-    return {
-        width: rect.width,       // DIP：路径和绘制目标使用
-        height: rect.height,
-        image: new Graphics.Image(
-            Math.ceil(rect.width * ratio),   // PPX：离屏位图使用
-            Math.ceil(rect.height * ratio),
-            root
-        )
-    };
-}
-
-// 绘制目标仍是 DIP，不要再乘 ratio。
-gfx.draw(frame.image, {
-    x: 0,
-    y: 0,
-    width: frame.width,
-    height: frame.height
-});
-```
-
-不要通过“看起来像放大”就反向把 `Graphics.Image` 改回 DIP 尺寸。那会让离屏布局本身按更窄的逻辑视口重新排版，虽然某些像素比例暂时接近，复杂双栏布局仍会错位。
-
-### 2. 隐藏窗口阶段的布局不能直接拿来截图
-
-- 页面刚进入 `ready`、窗口仍为隐藏状态时，根节点尺寸虽然可能已经有值，但复杂内容未必完成最终窗口状态下的排版。此时截图会把右栏压窄，动画结束后真实 DOM 又恢复正常，于是看起来像窗口内容在动画末尾突然归位。
-- `Window.this.state = Window.WINDOW_SHOWN` 后立刻截图仍可能过早；本例中等待一个 `requestAnimationFrame` 也不足以稳定复现。
-- 当窗口内容被完全透明遮住时，连续等待多帧还可能因没有有效绘制而停住。实测可靠做法是：先安装遮罩、显示并激活窗口，再用约 `50ms` 的短定时器让布局稳定，随后仅在同步截图期间临时解除遮罩，截图完成后立即恢复遮罩并开始绘制。
-
-```js
-root.classList.add("shutter-reveal-running");
-Window.this.state = Window.WINDOW_SHOWN;
-Window.this.activate();
-
-setTimeout(function() {
-    root.classList.remove("shutter-reveal-running");
-    const frame = captureRoot(root);
-    root.classList.add("shutter-reveal-running");
-    playOpen(frame);
-}, 50);
-```
-
-遮罩样式应在模块加载时就注册，不要等到读取矩形后再插入 `<style>`，否则样式表插入本身可能触发一次重排，使已经保存的几何信息失效。
-
-### 3. 真 DOM、外围阴影和动画快照必须由同一个根坐标系承担
-
-当前标准结构中，`html` 是完整客户区和 `paintForeground` 画布；`body` 使用四边相同的单值 `margin` 承载透明阴影空间，并负责窗口背景与 `box-shadow`。因此：
-
-- 快照必须截取 `document.documentElement`，不能只截 `body`，否则快照缺少透明外圈和阴影。
-- 动画时需要隐藏真实页面，同时让 `body` 暂时透明并移除真实阴影；否则快照条带下面还留着一整块白色窗口表面，形成“外边框有白色间距”的假象。
-- 不要通过删除节点、改变宽高或 `display:none` 来隐藏真实页面，这些操作会改变布局。这里仅让 `body` 的直接子元素 `opacity:0`，布局尺寸保持不变。
-
+### 4. 骨架屏扫光动画：`linear-gradient` 不支持 `background-position` 关键帧动画
+
+#### 实测现象
+1. **对 `linear-gradient` 做 `background-position` / `background-size` 的 `@keyframes` 动画完全静止**：
+   - Sciter 将 `linear-gradient` 视为填充色而非可平铺位移的背景图，`@keyframes` 中改变 `background-position` 无任何动画效果。
+2. **`::before` 伪元素做 `transform: translate()` 动画必须声明 `display: block`**：
+   - **原因**：伪元素 `::before` 默认为行内元素，不支持 `transform`。只要为 `::before` 显式声明 `display: block;`，`@keyframes` 的 `transform: translate()` 扫光动画即可原生流畅运行，无需使用高开销的 JS `requestAnimationFrame` 每帧拼接渐变字符串！
+
+#### 正确写法
 ```css
-html.shutter-reveal-running body {
-    background: transparent !important;
-    box-shadow: none !important;
+.skeleton {
+    position: relative;
+    width: *; height: 14px; border-radius: 4px;
+    background: #e5e7eb;
+    overflow: hidden;
 }
-
-html.shutter-reveal-running body > * {
-    opacity: 0 !important;
+.skeleton::before {
+    content: "";
+    display: block; /* 核心：必须设为 block 才能应用 transform 动画 */
+    width: 60px; height: *;
+    background: linear-gradient(to right, transparent 0%, rgba(255,255,255,0.6) 50%, transparent 100%);
+    animation: skel-sweep 1s linear infinite;
+}
+@keyframes skel-sweep {
+    0%   { transform: translate(-60px, 0); }
+    100% { transform: translate(200px, 0); }
 }
 ```
 
-不要把整个内容树改成 `visibility:hidden` 后再依赖多次绘制回调等待布局；透明窗口在没有可绘制内容时可能不再按预期推进帧。短定时器配合 `opacity:0` 更适合这一场景。
+---
 
-### 4. 关闭动画必须在点击时重新抓取当前画面
+### 5. High DPI 整窗快照（`Graphics.Image`）与 `paintForeground` 动画
 
-- 不要复用启动阶段的快照。启动后窗口可能已经获得焦点、文本发生变化、主题切换，甚至所在显示器 DPI 发生变化；旧快照会造成关闭瞬间跳变。
-- 关闭按钮命中后，应先在未加遮罩的状态下重新读取根矩形并截图，然后再添加遮罩、从下到上绘制，完成后调用 `Window.this.close()`。
-- 增加一次 `closing` 标记，避免连续点击同时启动多个 `paintForeground` 循环。
+#### 实测现象
+1. **`Window.this.devicePixelRatio` 为 `undefined` 与快照 1:1 映射**：
+   - 在 Windows 125% 缩放下，实测 `Window.this.devicePixelRatio` 返回 `undefined`，而 **`window.devicePixelRatio` 正确返回 `1.25`**。
+   - `root.getBoundingClientRect()` 与 `gfx.draw()` 目标宽高使用的是逻辑像素（DIP，如 `626.4×452`），而 `new Graphics.Image(w_px, h_px, root)` 离屏位图必须传入**物理像素**（`w_px = Math.ceil(rect.width * ratio)`、`h_px = Math.ceil(rect.height * ratio)`），否则生成的快照会按缩小后的尺寸重排。
+   - **回绘 `gfx.draw(img, ...)` 必须与裁剪区域解耦并严格 1:1 映射**：若为了防止窗口边缘漏缝而将 `pushLayer(path)` 的裁剪矩形外扩 `1px`（如 `clipLeft = -1, clipTop = -1, clipW = w_dip + 2, clipH = h_dip + 2`），**切勿把裁剪区的 `(-1, -1)` 与 `w_dip + 1` 直接传给 `gfx.draw`**——否则快照会向左上平移 `1 DIP` 并轻微拉伸，在换肤揭示等无缝过渡动画的接缝处肉眼可见 ~1px 错位。正确写法是裁剪区单独外扩，而图像固定从 `(0, 0)` 按物理像素精确反算绘制：
+     ```js
+     graphics.draw(oldThemeImage, {
+         x: 0, y: 0, width: w_px / ratio, height: h_px / ratio
+     });
+     ```
+2. **可被打断的 `element.animate()` + `paintForeground` 需加世代计数器**：
+   
+   - 连续高频触发 `rootEl.animate(stepFn, { duration })` 时，若不终止上一次未走完的动画回调，多个 `requestPaint()` 循环会叠加导致 CPU 占用飙升。应维护全局递增计数器 `animGen`，在 `stepFn` 中检测到 `myGen !== animGen` 时立即 `return false;` 终止旧动画。
+3. **透明阴影窗口快照遮罩**：
+   
+   - 截取整窗（含阴影）必须以 `document.documentElement`（`html`）为目标；播放条带动画隐藏真实 DOM 时，应将 `body` 背景与 `box-shadow` 临时设为 `transparent` / `none`，并将 `body > *` 设为 `opacity: 0`（不要用 `display: none` 破坏布局尺寸）。
 
-```js
-if (closing) return;
-closing = true;
+---
 
-const frame = captureRoot(document.documentElement);
-document.documentElement.classList.add("shutter-reveal-running");
-playClose(frame, function() {
-    document.documentElement.paintForeground = null;
-    Window.this.close();
-});
-```
+### 6. 高频复杂动画：`<svg>` DOM 瓶颈、定时器选型（`setInterval` vs `rAF`）与 Direct2D 即时绘制（`paintContent(gfx)`）
 
-### 5. 测试时不要把原生窗口缩放误判为快照缩放
+#### 实测现象
+1. **复杂 `<svg>` DOM 逐帧动画 CPU 暴涨，且 `requestAnimationFrame` 反而比 `setInterval` 更卡**：
+   - 在多图层视差、骨骼联动等复杂动画中，若每帧通过 JS 频繁修改十余个 `<g>` 的 `attributes["transform"]` 或重建 `<path d="...">` 字符串，Sciter 会触发保留模式 SVG DOM 的属性脏标记传播、CSS/SVG 样式重算与几何体重建（实测单帧耗时可达 ~18ms）。
+   - **`<svg>` DOM 下 `setInterval` vs `requestAnimationFrame` 实测对比**：
+     - 使用 `setInterval(fn, 16)` 时，因受 Windows 默认 `15.625ms` 系统时钟滴答量化影响，实测帧率在 **~38 FPS**，但两次重绘间消息队列有喘息余地，**体感顺滑度反而更好**；
+     - 改用 `requestAnimationFrame` 驱动同一套 `<svg>` DOM 时，虽然读数升到 **~55 FPS**，但高频紧密调度会背靠背打满单核（实测 **~25% CPU**），抢占消息与交互响应，**实际体感比 `setInterval` 更卡顿掉帧**。
+2. **SVG 与 Direct2D（`paintContent(gfx)`）实测坑点**：
+   - Sciter `<svg>` 会忽略属性 `visibility="hidden"`（隐藏的元素仍参与光栅化），控制显隐应使用 `style="display: none;"`（`el.style.display`）。
+   - `gfx.setLineDash([4, 3])` 必须传入**数组**参数（Sciter SDK 文档写为 `setLineDash(n1, n2)` 系笔误）；传散参会直接抛异常并**静默中断** `paintContent`，表现为前半截能画出来、后续图元（如人物/车架）整块丢失。
+   - `paintContent(gfx)` **不会自动裁切**超出元素边界的绘制坐标，未加 `pushLayer("content-box")` 时，越界背景会直接覆盖顶部标题栏或相邻控件。
 
-本次用 60 FPS 录像逐帧检查，同时连续读取 Win32 窗口矩形。错误动画期间原生窗口始终保持 `540×400`，变化的只是离屏快照内部排版，因此修复方向应放在 DPI 与截图时机，而不是反复调整原生窗口大小或坐标。
+#### 正确写法
+- **静态图标 / 简单微交互**可继续使用内联 `<svg>`；若因业务限制**仍使用 `<svg>` DOM 做逐帧动画**，优先使用适度节流（如 `setInterval`）避免 `requestAnimationFrame` 紧密循环打满 CPU。
+- **高频复杂动画或大规模数据渲染**，不要在 `<svg>` DOM 上调定时器治标，统一改用普通 `<div>` 挂载 **Direct2D 即时绘制（`el.paintContent = function(gfx) { ... }`）**：
+  1. 启动时一次性预编译 `new Graphics.Path(...)`、`Graphics.Color.RGB(...)` 与 `Graphics.Brush.createLinearGradient(...)`；
+  2. 在 `paintContent(gfx)` 内用 `gfx.pushLayer("content-box")` + `try / finally` 包裹 `gfx.save()` / `gfx.restore()` / `gfx.popLayer()`，防止越界覆盖与异常导致状态栈泄漏（实测零分配直绘耗时极低）。
+- **Direct2D 即时绘制的两种刷新模式选型（核心）**：
+  1. **模式 A：`requestAnimationFrame` 驱动 `el.requestPaint()`（普通动画展示推荐）**：
+     - **机制与帧率**：`rAF` 受 Sciter 内部 ~16ms 软定时节拍及 Windows 默认 `15.625ms` 系统时钟粒度限制，**会锁在 ~60–64 FPS**（即便在 `75Hz` / `90Hz` / `144Hz` 高刷屏上也不会随之提高）。
+     - **优点与适用场景**：帧间留有充足空闲时间，点击最大化、拖拽和窗口最大化缩放动画几乎无延迟/无卡顿。**普通动画展示、常规 UI 动效建议选此模式**（配合基于真实时间差 `dt` 的连续浮点插值即可保持观感流畅）。
+     ```js
+     function tick() {
+         if (!isRunning) return;
+         stage.requestPaint();
+         requestAnimationFrame(tick);
+     }
+     stage.requestPaint();
+     requestAnimationFrame(tick);
+     ```
+  2. **模式 B：`paintContent` 末尾自驱 `this.requestPaint()`（2D 游戏推荐）**：
+     - **机制与帧率**：不调用 `requestAnimationFrame`，在 `paintContent(gfx)` 绘制末尾直接调 `this.requestPaint()`，绕开 ~16ms 软定时上限，直接由 Windows `WM_PAINT` 与 D2D/DirectComposition 原生垂直同步控频——**可自动保持与当前屏幕一致的真实刷新率**（如 `75Hz` 屏实测 `75 FPS`，高刷屏同理，无需在 C++ 另开线程调 `DwmFlush`）。
+     - **注意事项与适用场景**：由于每帧结束即重新标脏使渲染管线满载，点击最大化按钮及最大化缩放过程会有轻微延迟/卡顿（拖动边框拉伸不受影响）；此外非整数缩放比（如拉伸/最大化 `scale` 为小数）下相邻纯色矩形/渐变接缝处易透出底色黑细线，背景色块需从下往上铺满连续底色（或图块微扩 `0.28px`）消除接缝。**开发 2D 游戏（尤其是固定步长像素卷轴、对高刷同步敏感场景）建议选此模式**。
+     ```js
+     const pShape = new Graphics.Path("M 0 0 L 40 0 L 20 30 Z");
+     const fillClr = Graphics.Color.RGB(56, 189, 248);
 
-另外，封装层若刚从旧的 root/body padding 方案切换到新的 `body margin` 方案，必须重新编译一次宿主 EXE。旧 EXE 配新 HTML 会保留过时的边距处理，表现成白边或阴影缺失；这不是纯 CSS 动画本身的问题。
+     stage.paintContent = function(gfx) {
+         gfx.pushLayer("content-box"); // 必须锁住裁切边界，防止溢出覆盖标题栏
+         gfx.save();
+         try {
+             if (isRunning) advancePhysics(); // 2D 游戏在此按单调时钟 Window.ticks() 推进固定步长
+             gfx.translate(100, 100);
+             gfx.rotate(angle);
+             gfx.fillStyle = fillClr;
+             gfx.fill(pShape);
+         } finally {
+             gfx.restore();
+             gfx.popLayer();
+         }
+         if (isRunning) this.requestPaint(); // 直接请求下一帧 WM_PAINT，保持当前屏幕真实刷新率
+     };
+     stage.requestPaint();
+     ```
 

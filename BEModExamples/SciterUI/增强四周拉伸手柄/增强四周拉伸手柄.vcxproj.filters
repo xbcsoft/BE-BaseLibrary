@@ -26,12 +26,6 @@
     <ClCompile Include="main.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="窗口\_\_启动窗口_.cpp">
-      <Filter>BEBuild</Filter>
-    </ClCompile>
-    <ClCompile Include="窗口\_启动窗口.cpp">
-      <Filter>程序集</Filter>
-    </ClCompile>
     <ClCompile Include="$(BEModG)\SciterUI\NTCps.cpp">
       <Filter>BEBuild\SciterUI</Filter>
     </ClCompile>
@@ -46,6 +40,18 @@
     </ClCompile>
     <ClCompile Include="$(BEModG)\SciterUI\SciterZip.cpp">
       <Filter>BEBuild\SciterUI</Filter>
+    </ClCompile>
+    <ClCompile Include="窗口\窗口_内外均增强.cpp">
+      <Filter>程序集</Filter>
+    </ClCompile>
+    <ClCompile Include="窗口\_\窗口_内外均增强_.cpp">
+      <Filter>BEBuild</Filter>
+    </ClCompile>
+    <ClCompile Include="窗口\窗口_含内滚动条.cpp">
+      <Filter>程序集</Filter>
+    </ClCompile>
+    <ClCompile Include="窗口\_\窗口_含内滚动条_.cpp">
+      <Filter>BEBuild</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

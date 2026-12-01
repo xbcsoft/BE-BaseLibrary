@@ -9,6 +9,7 @@
 class EXP 窗口基类 : public 组件基类
 {
 public:
+	float 左边, 顶边, 宽度, 高度;
 	HWND 窗口句柄 = NULL;
 	HWND 父窗口句柄 = NULL;
 
@@ -291,7 +292,6 @@ public:
 protected:
 	WNDPROC _原窗口过程;
 	DWORD _窗口风格;
-	void _子入父列表(bool 静态组件不入父 = true);
 
 	// 控件子类化的窗口过程
 	static LRESULT CALLBACK _WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -424,15 +424,17 @@ LRESULT 窗口基类::挂接消息(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
 		break;
 	case WM_KEYDOWN:
 		if (!通用事件_按下某键(wParam)) return 0;
+		break;
 	case WM_KEYUP:
 		if (!通用事件_放开某键(wParam)) return 0;
+		break;
 	case WM_PAINT: {
 		PAINTSTRUCT ps;
 		if (!通用事件_窗口重画(ps))return 0;
 		break;
 	}
 	case WM_ERASEBKGND: {
-		if (!通用事件_背景绘制((HDC)wParam))return 0;
+		if (!通用事件_背景绘制((HDC)wParam))return 1;
 		break;
 	}
 	}

@@ -5,11 +5,6 @@
     <meta charset="UTF-8">
     <title>SciterUI - JS 异步协程并发演示</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
 
         /* 滚动条定义 (遵循 Sciter @set 规范) */
         @set app-scrollbar {
@@ -31,6 +26,7 @@
             width: *;
             height: *;
             background: transparent;
+				padding: 0;margin: 0;
         }
 
         body {
@@ -114,7 +110,7 @@
             border-radius: 10px;
             padding: 12px 14px;
             flow: vertical;
-            border-spacing: 10px;
+            border-spacing: 8px;
         }
 
         .panel-title {
@@ -134,7 +130,7 @@
             behavior: button;
             width: 1*;
             min-width: 0;
-            height: 32px;
+            height: 28px;
             flow: horizontal;
             content-horizontal-align: center;
             content-vertical-align: middle;
@@ -172,6 +168,15 @@
 
         .btn-fetch:hover { background: #0ea5e9; }
         .btn-fetch:active { background: #0369a1; }
+
+        .btn-winhttp-stress {
+            background: #0f766e;
+            color: #ffffff;
+            border-color: #2dd4bf;
+        }
+
+        .btn-winhttp-stress:hover { background: #14b8a6; }
+        .btn-winhttp-stress:active { background: #115e59; }
 
         .btn-secondary {
             background: rgba(255, 255, 255, 0.06);
@@ -429,15 +434,20 @@
                     🐢 串行对比请求 (10个)
                 </button>
                 <button class="btn btn-primary" id="btnConcurrent">
-                    🚀 协程并发请求 (10个)
+                    🚀 Fetch 并发 (10个)
                 </button>
             </div>
             <div class="btn-group">
                 <button class="btn btn-stress" id="btnStress">
-                    🔥 协程并发压测 (100个)
+                    🔥 Fetch 协程压测 (100个)
                 </button>
                 <button class="btn btn-fetch" id="btnFetch100">
-                    ⚡ 纯Fetch异步并发 (100个)
+                    ⚡ 纯Fetch异步 (100个)
+                </button>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-winhttp-stress" id="btnWinHttp100">
+                    🚀 白易WinHTTP 压测 (100个)
                 </button>
             </div>
         </div>
@@ -580,11 +590,45 @@
             document.getElementById('btnConcurrent').disabled = disabled;
             document.getElementById('btnStress').disabled = disabled;
             document.getElementById('btnFetch100').disabled = disabled;
+            document.getElementById('btnWinHttp100').disabled = disabled;
             document.getElementById('btnClear').disabled = disabled;
         }
 
         /**
-         * 10个请求使用的单请求函数 (带卡片与日志渲染)
+         * 白易原生 WinHTTP 协程异步回调封装（底层调用 C++ dom.注入JS函数("nativeHttpGet", ...)）
+         *
+         * 【性能提示】Sciter.JS 内置 QuickJS 的 Promise 微任务队列按窗口帧心跳推进（约 16ms/个）且无官方提速配置，
+         * 大批量并发请求若层层嵌套 Promise / async-await 会把总耗时拖慢数倍（100 并发可被拖至 8~10 秒）。
+         * 因此推荐直接由 JS 提交任务给 C++ 协程并发执行，仅通过 onSuccess / onError 异步回调验收结果（100 并发约 1 秒）。
+         */
+        function winHttpGet(url, { headers = "", onSuccess, onError } = {}) {
+            if (typeof nativeHttpGet !== "function") {
+                if (onError) onError("未检测到 nativeHttpGet 原生注入函数");
+                return;
+            }
+            nativeHttpGet({
+                url,
+                headers,
+                onSuccess: (res) => {
+                    if (!res || res.status < 200 || res.status >= 300) {
+                        if (onError) onError(`HTTP ${res ? res.status : 0}`);
+                        return;
+                    }
+                    try {
+                        const data = JSON.parse(res.body);
+                        if (onSuccess) onSuccess(data);
+                    } catch (e) {
+                        if (onError) onError(`JSON解析失败: ${e.message}`);
+                    }
+                },
+                onError: (errMsg) => {
+                    if (onError) onError(String(errMsg || "请求失败"));
+                }
+            });
+        }
+
+        /**
+         * 10个请求使用的单请求函数 (Sciter 原生 fetch + 卡片与日志渲染)
          */
         async function fetchSingleRequest(id) {
             const sendDate = new Date();
@@ -593,7 +637,7 @@
 
             updateCardStatus(id, 'running', { sendTime: sendTimeStr });
             const requestUrl = `${SERVER_URL}?id=${id}`;
-            log(`[协程 #${id}] 发起请求 -> ${requestUrl}`, 'info');
+            log(`[Fetch-协程 #${id}] 发起请求 -> ${requestUrl}`, 'info');
 
             try {
                 const response = await fetch(requestUrl);
@@ -606,19 +650,19 @@
                 const recvTimeStr = formatTime(recvDate);
 
                 updateCardStatus(id, 'done', { recvTime: recvTimeStr, cost: cost });
-                log(`[协程 #${id}] 收到响应! 耗时: ${cost}ms`, 'success');
+                log(`[Fetch-协程 #${id}] 收到响应! 耗时: ${cost}ms`, 'success');
 
                 return { id, success: true, cost, data };
             } catch (err) {
                 const cost = Date.now() - startTime;
                 updateCardStatus(id, 'error', { error: err.message });
-                log(`[协程 #${id}] 请求出错: ${err.message}`, 'warn');
+                log(`[Fetch-协程 #${id}] 请求出错: ${err.message}`, 'warn');
                 return { id, success: false, cost, error: err.message };
             }
         }
 
         /**
-         * 100个压测请求使用的轻量请求函数 (不更新10卡片网格，不刷单条日志)
+         * 100个压测请求使用的轻量请求函数 (Sciter 原生 fetch，不更新10卡片网格)
          */
         async function fetchStressRequest(id) {
             const startTime = Date.now();
@@ -676,7 +720,7 @@
         }
 
         /**
-         * 🚀 10个请求协程异步并发 (Promise.all)
+         * 🚀 10个请求协程异步并发 (Sciter 原生 fetch + Promise.all)
          */
         async function startConcurrentTest() {
             if (isRunning) return;
@@ -684,7 +728,7 @@
             initCards();
 
             log('====================================================', 'highlight');
-            log('🚀 【并发测试启动】同时启动 10 个 JS 异步协程请求...', 'highlight');
+            log('🚀 【Sciter Fetch 并发启动】同时启动 10 个异步请求...', 'highlight');
 
             let completedCount = 0;
             let totalCostSum = 0;
@@ -712,7 +756,7 @@
                 const results = await Promise.all(coroutineTasks);
 
                 log('----------------------------------------------------', 'highlight');
-                log('🎉 【并发测试完成】10 个请求全部返回！', 'highlight');
+                log('🎉 【Sciter Fetch 并发完成】10 个请求全部返回！', 'highlight');
                 log(`✨ 成功率: ${results.filter(r => r.success).length} / 10 | 全部请求完成！`, 'success');
             } catch (e) {
                 log(`⚠️ 测试发生异常: ${e.message}`, 'warn');
@@ -722,7 +766,7 @@
         }
 
         /**
-         * 🔥 100个协程并发压测 (async/await + Promise.all)
+         * 🔥 100个协程并发压测 (Sciter 原生 fetch + async/await + Promise.all)
          */
         async function startStressTest() {
             if (isRunning) return;
@@ -733,8 +777,8 @@
             document.getElementById('metricMaxTime').textContent = '0 ms';
 
             log('====================================================', 'highlight');
-            log('🔥 【100 协程并发压测启动】基于 async/await 协程全速发起 100 个请求...', 'highlight');
-            log('💡 模式：使用 async/await 协程封装 + Promise.all 统一调度。', 'info');
+            log('🔥 【Sciter Fetch 协程 100 压测启动】基于 async/await + Promise.all 全速发起 100 个请求...', 'highlight');
+            log('💡 模式：使用 async/await 协程封装 + Promise.all 统一调度（可与下方白易 WinHTTP 回调版对比耗时）。', 'info');
 
             const TOTAL_STRESS = 100;
             let completedCount = 0;
@@ -765,12 +809,84 @@
                 const avgCost = Math.round(totalCostSum / (successCount || 1));
 
                 log('----------------------------------------------------', 'highlight');
-                log('🎉 【100 协程压测完成】100 个请求全部处理完毕！', 'highlight');
+                log('🎉 【Sciter Fetch 协程 100 压测完成】100 个请求全部处理完毕！', 'highlight');
                 log(`✨ 成功率: ${successCount} / 100 | 平均单请求: ${avgCost}ms | 最长耗时: ${maxCost}ms`, 'success');
             } catch (e) {
                 log(`⚠️ 压测发生异常: ${e.message}`, 'warn');
             } finally {
                 setButtonsDisabled(false);
+            }
+        }
+
+        /**
+         * 💠 白易 WinHTTP 原生异步回调并发测试（0 JS Promise，直接由 C++ 异步回调验收）
+         * @param {number} total 请求总数（10 或 100）
+         * @param {boolean} withCards 是否渲染 10 卡片网格与单条请求日志
+         */
+        function startWinHttpCallbackTest(total, withCards) {
+            if (isRunning) return;
+            setButtonsDisabled(true);
+            if (withCards) initCards();
+
+            const modeLabel = "白易 WinHTTP 协程回调";
+            const tagName = "WinHTTP-协程";
+
+            document.getElementById('metricCompleted').textContent = `0 / ${total}`;
+            document.getElementById('metricAvgTime').textContent = '0 ms';
+            document.getElementById('metricMaxTime').textContent = '0 ms';
+
+            log('====================================================', 'highlight');
+            log(`💠 【${modeLabel} ${total} 并发启动】JS 直接提交任务给 C++，仅走异步回调验收...`, 'highlight');
+            log('💡 说明：不经过 Sciter JS Promise 微任务队列，彻底规避其按帧限速瓶颈。', 'info');
+
+            const batchStart = Date.now();
+            let completedCount = 0;
+            let successCount = 0;
+            let totalCostSum = 0;
+            let maxCost = 0;
+
+            function onOneFinished(id, ok, cost, errMsg) {
+                completedCount++;
+                if (ok) {
+                    successCount++;
+                    totalCostSum += cost;
+                    if (cost > maxCost) {
+                        maxCost = cost;
+                        document.getElementById('metricMaxTime').textContent = `${maxCost} ms`;
+                    }
+                    if (withCards) {
+                        updateCardStatus(id, 'done', { recvTime: formatTime(), cost });
+                        log(`[${tagName} #${id}] 收到响应! 耗时: ${cost}ms`, 'success');
+                    }
+                } else if (withCards) {
+                    updateCardStatus(id, 'error', { error: errMsg });
+                    log(`[${tagName} #${id}] 请求出错: ${errMsg}`, 'warn');
+                }
+
+                document.getElementById('metricCompleted').textContent = `${completedCount} / ${total}`;
+                document.getElementById('metricAvgTime').textContent = `${Math.round(totalCostSum / (successCount || 1))} ms`;
+
+                if (completedCount === total) {
+                    const wallMs = Date.now() - batchStart;
+                    const avgCost = Math.round(totalCostSum / (successCount || 1));
+                    log('----------------------------------------------------', 'highlight');
+                    log(`🎉 【${modeLabel} ${total} 并发完成】全部处理完毕！总墙钟耗时: ${wallMs}ms`, 'highlight');
+                    log(`✨ 成功率: ${successCount} / ${total} | 平均单请求: ${avgCost}ms | 最长耗时: ${maxCost}ms`, 'success');
+                    setButtonsDisabled(false);
+                }
+            }
+
+            for (let i = 1; i <= total; i++) {
+                const startTime = Date.now();
+                const requestUrl = `${SERVER_URL}?id=${i}`;
+                if (withCards) {
+                    updateCardStatus(i, 'running', { sendTime: formatTime() });
+                    log(`[${tagName} #${i}] 发起请求 -> ${requestUrl}`, 'info');
+                }
+                winHttpGet(requestUrl, {
+                    onSuccess: () => onOneFinished(i, true, Date.now() - startTime),
+                    onError: (errMsg) => onOneFinished(i, false, Date.now() - startTime, errMsg)
+                });
             }
         }
 
@@ -839,6 +955,7 @@
         document.getElementById('btnConcurrent').addEventListener('click', startConcurrentTest);
         document.getElementById('btnStress').addEventListener('click', startStressTest);
         document.getElementById('btnFetch100').addEventListener('click', startFetchPureTest);
+        document.getElementById('btnWinHttp100').addEventListener('click', () => startWinHttpCallbackTest(100, false));
         document.getElementById('btnClear').addEventListener('click', resetUI);
 
         // 初始化卡片

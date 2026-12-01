@@ -1,0 +1,2 @@
+D:\Develop\白菜Win32UI\VS-IDE本体插件\BEModCollection\WinUI协程扩展\协程文件读写.bec
+159117B686DEF43A58CCFC7E9597346F

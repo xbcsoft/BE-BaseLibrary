@@ -1,4 +1,4 @@
-﻿#include "窗口基类.h"
+#include "窗口基类.h"
 class 窗口;
 
 //1.该容器类机制意义在于保存动态内存申请的控件让其父容器销毁时自动将它们安全释放内存
@@ -64,8 +64,10 @@ public:
 		{
 			HWND hCtrl = (HWND)lParam;
 			if (hCtrl) {
-				return SendMessageW(hCtrl, BE_REFLECT + msg, wParam, lParam);
+				LRESULT res = SendMessageW(hCtrl, BE_REFLECT + msg, wParam, lParam);
+				if (res) return res;
 			}
+			break;
 		}
 		case WM_NOTIFY:
 		{
@@ -153,6 +155,8 @@ void 窗口基类::窗口置父(容器类* 新父容器, bool 加入父容器列
 	父容器 = 新父容器;
 	窗口置父(新父容器->窗口句柄);
 }
+
+bool 组件基类::销毁(bool 同步) { return true; }
 
 void 组件基类::_子入父列表(bool 静态组件不入父)
 {

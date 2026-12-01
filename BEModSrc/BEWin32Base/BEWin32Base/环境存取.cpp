@@ -1,5 +1,7 @@
 ﻿#include "stdafx.h"
+#pragma region BE_IGNORE
 #include <shlobj.h>
+#pragma endregion
 
 #pragma region 动态库部分
 class EXP 动态库
@@ -39,6 +41,12 @@ public:
 			FreeLibrary(hModule);
 			hModule = NULL;
 		}
+	}
+
+	HMODULE 取消卸载() {
+		HMODULE h = hModule;
+		hModule = NULL;
+		return h;
 	}
 
 	/**取函数地址
@@ -89,6 +97,11 @@ StrA 取命令行(Arraybe<StrA>& 命令行数组) {
 		命令行数组.push(WtoU8(wStr));
 	}
 	return WtoU8(retW);
+}
+
+StrX 取命令行() {
+	Arraybe<StrW> arrW;
+	return _取命令行(arrW);
 }
 
 StrX 取运行目录() {

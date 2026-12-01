@@ -14,13 +14,14 @@ function switchNav(targetId, navEl) {
 
     sections.forEach(function (sec) {
         if (sec.id === targetId) {
-            sec.style.visibility = "visible";
-            sec.style.height = undefined;
-            sec.style.overflow = undefined;
+            sec.style.display = "block";
         } else {
-            sec.style.visibility = "hidden";
-            sec.style.height = "0px";
-            sec.style.overflow = "hidden";
+            var wasVisible = sec.style.display !== "none";
+            sec.style.display = "none";
+            if (wasVisible) {
+                // 必须读取被隐藏容器自身的几何属性，立即销毁内部定位子节点的 Hit-Test 残留
+                var _flushHitTest = sec.offsetHeight;
+            }
         }
     });
 
@@ -33,15 +34,18 @@ function switchNav(targetId, navEl) {
 
 function toggleTheme() {
     var body = document.body;
+    var root = document.documentElement;
     var themeIcon = document.getElementById("themePillIcon");
     var themeLabel = document.getElementById("themePillLabel");
     var isDark = !body.classList.contains("theme-light");
     if (isDark) {
         body.classList.add("theme-light");
+        if (root) root.style.background = "#ffffff";
         if (themeIcon) themeIcon.innerText = "☀️";
         if (themeLabel) themeLabel.innerText = "浅色";
     } else {
         body.classList.remove("theme-light");
+        if (root) root.style.background = "#1e1e1e";
         if (themeIcon) themeIcon.innerText = "🌙";
         if (themeLabel) themeLabel.innerText = "深色";
     }
@@ -68,14 +72,37 @@ function closeMetroDialog() {
     if (dialog) dialog.classList.remove("active");
 }
 
-function toggleMetroFlyout() {
+var flyoutAnimToken = 0;
+
+function openMetroFlyout() {
     var flyout = document.getElementById("demoFlyout");
-    if (flyout) flyout.classList.toggle("active");
+    if (!flyout) return;
+    flyoutAnimToken++;
+    flyout.classList.add("is-open");
+    var _flushLayout = flyout.offsetWidth;
+    flyout.classList.add("active");
 }
 
 function closeMetroFlyout() {
     var flyout = document.getElementById("demoFlyout");
-    if (flyout) flyout.classList.remove("active");
+    if (!flyout) return;
+    var token = ++flyoutAnimToken;
+    flyout.classList.remove("active");
+    setTimeout(function () {
+        if (token !== flyoutAnimToken || flyout.classList.contains("active")) return;
+        flyout.classList.remove("is-open");
+        var _flushHitTest = flyout.offsetHeight;
+    }, 165);
+}
+
+function toggleMetroFlyout() {
+    var flyout = document.getElementById("demoFlyout");
+    if (!flyout) return;
+    if (flyout.classList.contains("active")) {
+        closeMetroFlyout();
+    } else {
+        openMetroFlyout();
+    }
 }
 
 /* --------------------------------------------------------------------------

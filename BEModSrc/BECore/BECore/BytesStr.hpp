@@ -154,7 +154,8 @@ public:
 	}
 
 #ifndef max
-#define max(a,b) (((a) > (b)) ? (a) : (b))
+#define max(a,b) ((a) > (b) ? (a) : (b))
+#define min(a,b) ((a) < (b) ? (a) : (b))
 #endif
 	/**在尾部加入数据(增添字节数)
 	 * @param addSize
@@ -653,7 +654,7 @@ inline Bytes BA(Bytes& b) { return Bytes(b, BRef, b.size ? b.size-1 : 0); }
 inline Bytes BW(Bytes&&b) { return Bytes((Bytes&&)b, b.size ? b.size-2 : 0); }
 inline Bytes BW(Bytes& b) { return Bytes(b, BRef, b.size ? b.size-2 : 0); }
 
-inline const Bytes BNULLA("\0", BRef, 1); inline const Bytes BNULLW("\0\0", BRef, 2);
+extern const Bytes BNULLA; extern const Bytes BNULLW;
 
 //如果使用0填充模式代表当前字节集已经恰好字符串大小只是需要填充0
 //常规非0填充的模式适用于原本已经有空终止的字节集只需把其大小-1
@@ -1451,6 +1452,26 @@ inline StrW& StrW::operator=(const StrX& s) {
 inline StrU8& StrU8::operator=(const StrX& s) {
 	return *this = s.str;
 }
+
+inline int ToInt(const StrA& s) { return ToInt((const char*)s); }
+inline int ToInt(const StrW& s) { return ToInt((const charW*)s); }
+inline int ToInt(const StrX& s) { return ToInt((const char*)s.str); }
+
+inline short ToShort(const StrA& s) { return ToShort((const char*)s); }
+inline short ToShort(const StrW& s) { return ToShort((const charW*)s); }
+inline short ToShort(const StrX& s) { return ToShort((const char*)s.str); }
+
+inline int64 ToLong(const StrA& s) { return ToLong((const char*)s); }
+inline int64 ToLong(const StrW& s) { return ToLong((const charW*)s); }
+inline int64 ToLong(const StrX& s) { return ToLong((const char*)s.str); }
+
+inline float ToFloat(const StrA& s) { return ToFloat((const char*)s); }
+inline float ToFloat(const StrW& s) { return ToFloat((const charW*)s); }
+inline float ToFloat(const StrX& s) { return ToFloat((const char*)s.str); }
+
+inline double ToDouble(const StrA& s) { return ToDouble((const char*)s); }
+inline double ToDouble(const StrW& s) { return ToDouble((const charW*)s); }
+inline double ToDouble(const StrX& s) { return ToDouble((const char*)s.str); }
 
 using c_Bytes = const Bytes&;
 using c_StrA = const StrA&;

@@ -1,6 +1,5 @@
 ﻿#pragma once
 #include "容器类.h"
-#include <CommCtrl.h>
 
 定义_枚举型(网格尺寸模式, char,
 	固定 = 0, 比例 = 1

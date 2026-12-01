@@ -13,19 +13,29 @@
 button{ padding: 0;}
 
 html {
-    background: transparent;
+    background: #1e1e1e;
 }
 
 body {
-    margin: 10px;
+    flow: vertical;
+    margin: 0;
     padding: 0;
+    width: *;
+    height: *;
     overflow: hidden;
-    position: relative;
     background: #1e1e1e;
     color: #ffffff;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 8px rgba(0, 0, 0, 0.18);
-    transition: background-color .055s linear, color .055s linear, border-color .055s linear, box-shadow .055s linear;
+    transition: none;
+}
+
+#appShell {
+    width: *;
+    height: *;
+    flow: vertical;
+    position: relative;
+    overflow: hidden;
+    border: none;
 }
 
 /* Light Theme Overrides */
@@ -33,13 +43,15 @@ body.theme-light {
     background: #ffffff;
     color: #2b2b2b;
     border: 1px solid rgba(0, 0, 0, 0.15);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 8px rgba(0, 0, 0, 0.18);
+}
+
+body.theme-light #appShell {
+    border: none;
 }
 
 /* Active Window State (Synchronized from WM_ACTIVATE by SciterUI C++ host) */
 html[window-active] body {
     border-color: var(--accent-color, #0078d7);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.10), 0 1px 10px rgba(0, 0, 0, 0.35);
 }
 
 /* Accent Themes */
@@ -116,7 +128,7 @@ body.theme-light {
 #titlebar,
 .metro-sidebar,
 .main-viewport {
-    transition: background-color .055s linear, color .055s linear, border-color .055s linear;
+    transition: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -300,9 +312,60 @@ body.theme-light button.title-btn.btn-close:hover {
 .title-btn.btn-close:active,
 body.theme-light .title-btn.btn-close:active,
 body.theme-light button.title-btn.btn-close:active {
-    background: #c70a18;
+    background: #bb124a;
     color: #ffffff;
     border: none;
+}
+
+/* 标题栏按钮矢量图标与最大化/还原切换 */
+.title-btn svg {
+    width: 10px;
+    height: 10px;
+    stroke: #aaaaaa;
+    stroke-width: 0.7;
+    fill: none;
+    display: block;
+}
+
+body.theme-light .title-btn svg {
+    stroke: #555555;
+}
+
+.title-btn:hover svg {
+    stroke: #ffffff;
+}
+
+body.theme-light .title-btn:hover svg {
+    stroke: #000000;
+}
+
+.title-btn:active svg {
+    stroke: #ffffff;
+}
+
+body.theme-light .title-btn:active svg {
+    stroke: #000000;
+}
+
+.title-btn.btn-close:hover svg,
+.title-btn.btn-close:active svg,
+body.theme-light .title-btn.btn-close:hover svg,
+body.theme-light .title-btn.btn-close:active svg {
+    stroke: #ffffff;
+}
+
+.title-btn .icon-restore {
+    display: none;
+}
+
+/* 最大化/还原图标：由宿主 SciterUI.cpp 在 WM_SIZE 同步维护 [role="window-maximize"][window-maximized]，
+   纯 CSS 局部匹配切换图标，无需 JS 监听且不触发整树重算。 */
+[role="window-maximize"][window-maximized] .icon-maximize {
+    display: none;
+}
+
+[role="window-maximize"][window-maximized] .icon-restore {
+    display: block;
 }
 
 /* --------------------------------------------------------------------------

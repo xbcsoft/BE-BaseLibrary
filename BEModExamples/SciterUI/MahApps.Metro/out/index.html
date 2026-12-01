@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html window-frame="transparent">
+<html window-frame="extended">
 
 <head>
 	<meta charset="UTF-8">
@@ -9,6 +9,7 @@
 </head>
 
 <body data-accent="kobalt">
+<div id="appShell">
 <!-- ====================================================================
 	  1. Metro Window Titlebar (Sciter Native Window Caption)
 	  ==================================================================== -->
@@ -42,9 +43,16 @@
 	</div>
 
 	<div class="titlebar-controls">
-		<button class="title-btn" role="window-minimize">—</button>
-		<button class="title-btn" role="window-maximize">☐</button>
-		<button class="title-btn btn-close" role="window-close">✕</button>
+		<button class="title-btn" role="window-minimize" title="最小化">
+			<svg viewBox="0 0 10 10"><line x1="0" y1="5" x2="10" y2="5" /></svg>
+		</button>
+		<button class="title-btn btn-maximize" role="window-maximize" title="最大化">
+			<svg class="icon-maximize" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" /></svg>
+			<svg class="icon-restore" viewBox="0 0 10 10"><rect x="0.5" y="2.5" width="7" height="7" /><path d="M 2.5 0.5 L 9.5 0.5 L 9.5 7.5" /></svg>
+		</button>
+		<button class="title-btn btn-close" role="window-close" title="关闭">
+			<svg viewBox="0 0 10 10"><line x1="0.5" y1="0.5" x2="9.5" y2="9.5" /><line x1="9.5" y1="0.5" x2="0.5" y2="9.5" /></svg>
+		</button>
 	</div>
 </div>
 
@@ -167,7 +175,7 @@
 		</div>
 
 		<!-- SECTION 2: Buttons & Badges -->
-		<div class="section-container" id="secButtons" style="visibility:hidden;height:0;overflow:hidden;">
+		<div class="section-container" id="secButtons" style="display:none;">
 			<div class="section-header">
 				<div class="section-title">按钮与徽章 (Buttons & Badges)</div>
 				<div class="section-subtitle">遵循 Sciter 规范：双向居中文本、避免原生 button 文字裁切、使用 * 弹簧边距</div>
@@ -211,7 +219,7 @@
 		</div>
 
 		<!-- SECTION 3: Forms & Inputs -->
-		<div class="section-container" id="secForms" style="visibility:hidden;height:0;overflow:hidden;">
+		<div class="section-container" id="secForms" style="display:none;">
 			<div class="section-header">
 				<div class="section-title">表单与输入框 (Form Controls)</div>
 				<div class="section-subtitle">固定宽度 Label、content-vertical-align 文本垂直居中、弹性尺寸 min-width: 0</div>
@@ -222,15 +230,11 @@
 					<div class="card-header">文本输入框</div>
 					<div class="metro-input-group">
 						<span class="metro-label">用户名:</span>
-						<div class="metro-input-shell" data-text-input-shell>
-							<input type="text" placeholder="请输入用户名...">
-						</div>
+						<input type="text" placeholder="请输入用户名...">
 					</div>
 					<div class="metro-input-group">
 						<span class="metro-label">密码:</span>
-						<div class="metro-input-shell" data-text-input-shell>
-							<input type="password" placeholder="请输入密码...">
-						</div>
+						<input type="password" placeholder="请输入密码...">
 					</div>
 				</div>
 
@@ -245,7 +249,7 @@
 		</div>
 
 		<!-- SECTION 4: Selects & Sliders -->
-		<div class="section-container" id="secSelects" style="visibility:hidden;height:0;overflow:hidden;">
+		<div class="section-container" id="secSelects" style="display:none;">
 			<div class="section-header">
 				<div class="section-title">下拉框与滑块 (Select & Sliders)</div>
 				<div class="section-subtitle">基于 Sciter 原生 &lt;popup&gt; + hslider 控件，告别绝对定位截断</div>
@@ -288,10 +292,12 @@
 					<div class="metro-input-group">
 						<span class="metro-label">音量调节:</span>
 						<div class="custom-slider" data-value="65" data-display="valSlider1">
-							<div class="custom-slider-track">
+							<div class="custom-slider-track"></div>
+							<div class="custom-slider-row">
 								<div class="custom-slider-fill"></div>
+								<div class="custom-slider-thumb"></div>
+								<div class="custom-slider-rest"></div>
 							</div>
-							<div class="custom-slider-thumb"></div>
 						</div>
 						<span id="valSlider1" style="width:36px; text-align:right; font-size:13px;">65</span>
 					</div>
@@ -299,10 +305,12 @@
 					<div class="metro-input-group">
 						<span class="metro-label">透明度:</span>
 						<div class="custom-slider" data-value="85" data-display="valSlider2">
-							<div class="custom-slider-track">
+							<div class="custom-slider-track"></div>
+							<div class="custom-slider-row">
 								<div class="custom-slider-fill"></div>
+								<div class="custom-slider-thumb"></div>
+								<div class="custom-slider-rest"></div>
 							</div>
-							<div class="custom-slider-thumb"></div>
 						</div>
 						<span id="valSlider2" style="width:36px; text-align:right; font-size:13px;">85</span>
 					</div>
@@ -311,7 +319,7 @@
 		</div>
 
 		<!-- SECTION 5: Checkboxes & Switches -->
-		<div class="section-container" id="secCheckboxes" style="visibility:hidden;height:0;overflow:hidden;">
+		<div class="section-container" id="secCheckboxes" style="display:none;">
 			<div class="section-header">
 				<div class="section-title">复选框、单选框与开关 (Checkboxes & Switches)</div>
 				<div class="section-subtitle">基于 SVG/CSS 背景的无依赖 Checkbox，支持平滑 transform 过渡 Toggle Switch</div>
@@ -367,7 +375,7 @@
 		</div>
 
 		<!-- SECTION 6: Progress & Indicators -->
-		<div class="section-container" id="secProgress" style="visibility:hidden;height:0;overflow:hidden;">
+		<div class="section-container" id="secProgress" style="display:none;">
 			<div class="section-header">
 				<div class="section-title">进度条与加载指示器 (Progress & Skeleton)</div>
 				<div class="section-subtitle">Sciter 专属 JS requestAnimationFrame 世代计数器，杜绝 CPU 泄漏与假死</div>
@@ -407,7 +415,7 @@
 		</div>
 
 		<!-- SECTION 7: Tabs & Pivot Controls -->
-		<div class="section-container" id="secTabs" style="visibility:hidden;height:0;overflow:hidden;">
+		<div class="section-container" id="secTabs" style="display:none;">
 			<div class="section-header">
 				<div class="section-title">选项卡与面板 (Tabs & Pivot Controls)</div>
 				<div class="section-subtitle">WPF Metro TabControl 控件风格</div>
@@ -446,7 +454,7 @@
 		</div>
 
 		<!-- SECTION 8: Tables & Selectable Logs -->
-		<div class="section-container" id="secTables" style="visibility:hidden;height:0;overflow:hidden;">
+		<div class="section-container" id="secTables" style="display:none;">
 			<div class="section-header">
 				<div class="section-title">数据表格与文本日志 (Tables & Logs)</div>
 				<div class="section-subtitle">支持 Sciter 原生 selectable 划选复制属性的日志视图</div>
@@ -501,7 +509,7 @@
 		</div>
 
 		<!-- SECTION 9: Dialogs & Flyouts -->
-		<div class="section-container" id="secDialogs" style="visibility:hidden;height:0;overflow:hidden;">
+		<div class="section-container" id="secDialogs" style="display:none;">
 			<div class="section-header">
 				<div class="section-title">对话框与侧滑面板 (Dialogs & Flyouts)</div>
 				<div class="section-subtitle">WPF Metro 风格 Modal Overlay 与 Flyout Drawer 抽屉</div>
@@ -574,6 +582,7 @@
 	</div>
 			<span class="metro-btn metro-btn-danger" id="btnCloseFlyout" style="margin-top:auto;">关闭面板</span>
 </div>
+</div> <!-- End AppShell -->
 
 <!-- Reusable controls first, then window/application business -->
 <script src="js/metro.js"></script>

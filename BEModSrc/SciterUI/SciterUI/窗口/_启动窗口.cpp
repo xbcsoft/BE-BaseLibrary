@@ -5,13 +5,13 @@ struct __启动窗口 : 窗口
 {
 	void 事件_创建完毕()
 	{
-		SciterUI::参数 cs{ 10, 10, 200, 80 };
-		cs.内存_html = "<h1>hello world</h1>";
-		zst.创建(cs, this);
+		//SciterUI::参数 cs{ 10, 10, 200, 80 };
+		//cs.内存_html = "<h1>hello world</h1>";
+		//zst.创建(cs, this);
 
-		SciterUI::参数 cs2{ 10, 100, 200, 80 };
-		cs2.内存_html = "<h2>hello world</h2>";
-		zst2.创建(cs2, this);
+		//SciterUI::参数 cs2{ 10, 100, 200, 80 };
+		//cs2.内存_html = "<h2>hello world</h2>";
+		//zst2.创建(cs2, this);
 	}
 
 #pragma region 组件成员

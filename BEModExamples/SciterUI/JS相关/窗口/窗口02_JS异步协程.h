@@ -5,6 +5,8 @@ struct _窗口02_JS异步协程 : 窗口
 {
 	void 事件_创建完毕();
 
+	static void _完成WinHttp回调(SciterObj& req, int statusCode, c_StrA body, DWORD err, c_StrA failStage);
+
 #pragma region 组件成员
 	struct _st :SciterUI {
 	} st;

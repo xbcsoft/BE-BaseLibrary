@@ -1,4 +1,4 @@
-﻿#include "runtime.h"
+#include "runtime.h"
 
 #if !defined(_WINDLL) && !defined(_LIB)
 int CALLBACK wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,

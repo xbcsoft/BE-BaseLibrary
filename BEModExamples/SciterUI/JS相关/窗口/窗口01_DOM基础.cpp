@@ -17,11 +17,18 @@ struct _窗口01_DOM基础 : 窗口
 		// 1. 关于URL跳转问题
 		//dom.执行JS脚本("location.href='test_iframe.html'"); //这个用不了，必须下面的！
 		dom.执行JS脚本("Window.this.load(document.url('test_iframe.html'));");
+		//当前URL页面实际上是在"iframe简单测试"子文件夹中（注意下面不写document.url的也不行）
+		//dom.执行JS脚本("Window.this.load('test_iframe.html');") //它只能是当前exe的相对路径
+
 		//或下面的做法（必须要写绝对路径！）
-		//SciterLoadFile(窗口句柄, LR"(D:\MyDocument\SciterUI\JS相关\out\test_iframe.html)");
+		//SciterLoadFile(窗口句柄, LR"(D:\MyDocument\SciterUI\JS相关\out\动态页面测试\test_iframe.html)");
+
+		//或下面做法也可以（白易0.9后新封装的，参数二为true表示采用相对当前URL的路径）
+		//dom.浏览("test_iframe.html", true);
 
 		// 2. 用上面跳转后必须重新获取新的文档模型，才能后续操作
 		dom = st.取文档模型();
+		dom.调用JS函数("console.log(document.url('test_iframe.html'))");
 		
 		dom.等待文档加载完毕([this](c_StrU8 url) {
 			//如果一个主页面有多个子页面url，那么这里回调会多次调用（只能说是Sciter的问题）

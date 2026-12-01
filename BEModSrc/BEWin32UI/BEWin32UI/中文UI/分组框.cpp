@@ -30,6 +30,12 @@ public:
 
 		if (!窗口句柄) return false;
 
+		// 移除系统 Button 类的 CS_PARENTDC 风格，否则 WS_CLIPCHILDREN 与局部重绘裁剪不生效
+		ULONG_PTR clsStyle = GetClassLongPtrW(窗口句柄, GCL_STYLE);
+		if (clsStyle & CS_PARENTDC) {
+			SetClassLongPtrW(窗口句柄, GCL_STYLE, clsStyle & ~CS_PARENTDC);
+		}
+
 		容器类::_子类化();
 		置字体(cs.字体);
 
@@ -77,8 +83,7 @@ public:
 			if (背景颜色 != 颜色::透明) {
 				FillRect(hdc, &rcTitle, _背景画刷);
 			} else {
-				RECT rc = { 0, 0, (int)dpi(宽度), (int)dpi(高度) };
-				UI_请求父窗绘制背景(窗口句柄, hdc, rc); //这里是必须的，因为我们务必要覆盖原生控件已经画过的内容
+				UI_请求父窗绘制背景(窗口句柄, hdc, rcTitle); //这里是必须的，因为我们务必要覆盖原生控件已经画过的内容
 			}
 
 			// 写标题文字

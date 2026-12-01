@@ -95,8 +95,16 @@ public:
 	 * @param 是否自定义ID
 	 * @return 如果是自定义ID找到返回真找不到返回假，非自定义ID总是返回真
 	 */
-	bool 快捷键_ID反取(WORD cmdID, 可空<BYTE&> 主热键, 可空<BYTE&> 控制键 = 空,
+	bool 快捷键_ID反取(WORD cmdID, BYTE& 主热键, BYTE& 控制键,
 		bool 是否自定义ID = false);
+
+	/**快捷键_ID反取（便捷重载版，返回主热键代码）
+	 * @param cmdID
+	 * @param 控制键<可空>
+	 * @param 是否自定义ID=false
+	 * @return
+	 */
+	BYTE 快捷键_ID反取(WORD cmdID, 可空<BYTE&> 控制键 = 空, bool 是否自定义ID = false);
 
 	/**从已有的快捷键查询cmdID（含两种查询方式）
 	 * @param 主热键
@@ -145,8 +153,13 @@ public:
 	virtual void 事件_创建本体();
 	virtual bool 事件_被关闭();
 	virtual void 事件_被销毁();
+
+	/**事件_快捷键，只有使用 快捷键_注册() 注册后才会响应此事件回调
+	 * @param cmdID 自定义ID 或 主热键与控制键的字节组合
+	 */
 	virtual void 事件_快捷键(WORD cmdID);
 	virtual void 事件_菜单项被单击(int 菜单ID);
+
 	/**事件_托盘
 	 * @param 操作类型 1、#单击左键；2、#双击；3、#单击右键。
 	 */
@@ -161,4 +174,4 @@ int Win32消息循环();
 
 
 
-void 处理事件();
+bool 处理事件();

@@ -1,5 +1,4 @@
 ﻿#pragma once
-#define _WINSOCK_DEPRECATED_NO_WARNINGS
 #include "stdafx.h"
 #include "其他系统操作.h"
 #pragma comment(lib, "ws2_32.lib")
@@ -38,7 +37,7 @@ public:
 
 private:
 	int _lastError = 0;
-	WSAEVENT _event = WSA_INVALID_EVENT;
+	HANDLE _event = NULL;
 };
 
 // --- 全局程序集函数 ---

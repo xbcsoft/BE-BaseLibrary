@@ -406,6 +406,7 @@
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Timebe.cpp" />
     <ClCompile Include="main.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='src_rel|Win32'">false</ExcludedFromBuild>
@@ -423,9 +424,7 @@
     <ClCompile Include="中文核心扩展\文本操作.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">false</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="中文核心扩展\日期时间型.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">false</ExcludedFromBuild>
-    </ClCompile>
+    <ClCompile Include="日期时间型.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Arraybe.hpp" />
@@ -434,9 +433,9 @@
     <ClInclude Include="behelper.hpp" />
     <ClInclude Include="beout.hpp" />
     <ClInclude Include="BytesStr.hpp" />
-    <ClCompile Include="中文核心.hpp">
+    <ClInclude Include="中文核心.hpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Source|Win32'">false</ExcludedFromBuild>
-    </ClCompile>
+    </ClInclude>
     <ClInclude Include="HashTbe.hpp" />
     <ClInclude Include="stdafx.h" />
   </ItemGroup>

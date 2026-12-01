@@ -26,7 +26,7 @@
 	if (!cs.子夹管理) {
 		// 没有提供“子夹管理”数据时，创建参数直接补成一条 UTF-16
 		// 空标题（单个 NUL）。这样创建本体时便拥有第一个子夹。
-		cs.子夹管理 = BR({ 0, 0 });
+		cs.子夹管理 = Bytes({ 0, 0 });
 	}
 	选择夹* ui = new 选择夹;
 	ui->创建(cs, 父窗口);
@@ -45,7 +45,7 @@ static UI属性元信息 META_选择夹[] = {
 	_MK属性(6, L"字体", UI属性类型::字体, &选择夹::_df.字体, NULL, L"", false, false),
 	_MK属性(7, L"隐藏自身", UI属性类型::布尔, 选择夹::_df.隐藏自身, NULL, L"", false, false),
 	_MK属性(8, L"背景颜色", UI属性类型::颜色, (int)选择夹::_df.背景颜色, NULL, L"", false, false),
-	_MK属性(9, L"方向", UI属性类型::枚举, (int)选择夹::_df.方向, L"0.上|TCS_BOTTOM.下", L"", false, false),
+	_MK属性(9, L"方向", UI属性类型::枚举, (int)选择夹::_df.方向, L"0.上|2.下", L"", false, false),
 	// XML 保存 _R窗口名::选择夹对象名_子夹管理，创建/置属性时仍收到原始 Bytes。
 	_MK属性(10, L"子夹管理", UI属性类型::自定数据, NULL, NULL, L"", false, false),
 };

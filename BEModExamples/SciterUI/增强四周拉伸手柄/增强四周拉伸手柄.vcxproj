@@ -202,8 +202,10 @@
       </PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="窗口\_\_启动窗口_.cpp" />
-    <ClCompile Include="窗口\_启动窗口.cpp" />
+    <ClCompile Include="窗口\_\窗口_内外均增强_.cpp" />
+    <ClCompile Include="窗口\_\窗口_含内滚动条_.cpp" />
+    <ClCompile Include="窗口\窗口_内外均增强.cpp" />
+    <ClCompile Include="窗口\窗口_含内滚动条.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="BEMod\BEMod.h" />

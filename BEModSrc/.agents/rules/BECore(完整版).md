@@ -4,11 +4,11 @@ trigger: model_decision
 
 # BECore 核心库 — Skills 完整版
 
-> **版本**: 0.8
+> **版本**: 0.9
 >
-> **英文底层核心**：`bebase.hpp`、`BytesStr.hpp`、`Arraybe.hpp`、`HashTbe.hpp`、`behelper.hpp`、`beout.hpp` — 定义二级基本数据类型、通用类型输出、字符串语义与其转编码、基础类别辅助工具...
+> **英文底层核心**：`bebase.hpp`、`BytesStr.hpp`、`Arraybe.hpp`、`HashTbe.hpp`、`behelper.hpp`、`beout.hpp`、`Timebe.h/.cpp` — 定义二级基本数据类型、通用类型输出、字符串语义与其转编码、跨平台日期时间与伪随机数、基础类别辅助工具...
 >
-> **中文底层核心：**`中文核心.hpp` #其表层接口名翻译自英文底层核心，二者地位等价
+> **中文底层核心：**`中文核心.hpp`、`日期时间型.h/.cpp` #其表层接口名翻译自英文底层核心，二者地位等价
 >
 
 ---
@@ -28,11 +28,12 @@ trigger: model_decision
 - **工具方法剥离**：类的成员方法尽可能少，甚至没有业务工具方法（诸如"查找子串"、"文本替换"等）。这些扩展能力全部由**外部全局函数**提供支援。
 
 ```text
-[白易核心基础] Bytes / StrA / StrW / StrU8 / AutoStr / Arraybe / HashTable
+[白易核心基础] Bytes / StrA / StrW / StrU8 / AutoStr / Arraybe / HashTbe / Timebe
           ↓ #最小实现（定型 + 内存模型管理 + 极简成员 + 运算符）
-[中文核心扩展] 文本操作 / 字节集操作 / 数组操作 (即核心扩展的别名) / 日期时间型
+[中文核心映射] 中文核心.hpp / 日期时间型.h (别名与类型互通)
+[中文核心扩展] 文本操作 / 字节集操作 / 数组操作 (跨平台外部全局函数)
           ↓ #跨平台，以全局外部函数形式注入平台业务操作
-[中文Win32扩展] 系统日期时间 / 文件读写 / 磁盘操作 / ...
+[中文Win32扩展] Win32日期时间 / 文件读写 / 磁盘目录操作 / ...
 ```
 
 #### 为什么核心类型的扩展采用外部全局函数设计？
@@ -60,6 +61,7 @@ trigger: model_decision
 12. [be::print / be::cout — 输出系统](#12-beprint--becout--输出系统)
 13. [内存管理约定](#13-内存管理约定)
 14. [已知设计要点与陷阱](#14-已知设计要点与陷阱)
+15. [Timebe — 跨平台日期时间与伪随机数](#15-timebe--跨平台日期时间与伪随机数)
 
 ---
 
@@ -2086,5 +2088,75 @@ StrA a2 = 子文本替换((StrA&)t, BSA<true>({ 202, 199 }), U8toGBK("是"));
 > - **使用 `BSA`（默认 `BSA<false>`）**时，传入的字节集**必须手动包含空终止符**。因为默认会将 `size` 减 1（或减 2），如果原始数据不包含 `\0`，不仅会导致原字符长度无故截断，而且在隐式转换为 `char*` 指针使用时，会因缺少空终止而引发未定义的越界内存读取。不过此模式在传入 `{ 202, 199, 0 }` 等字面量或已有空终止的 Bytes 时，是 **100% 零堆分配、零内存拷贝** 的极致性能。
 > - **使用 `BSA<true>`**时，传入的字节集**无需包含 `\0`**。函数在内部（如果容量足够）则会先为字节集缓冲区追加填充 `\0` 空终止，之后自减原版缓冲区，而最后返回其浅拷贝。
 >   > ⚠️ **堆分配开销警告**：如果传入的源字节集处于**引用模式**（如字面量 `{ 202, 199 }`、外部静态/栈内存引用等，其 `capacity_ == 0`）或剩余空闲容量不足以容纳空终止符，追加 `\0` 动作将**强制触发添时复制 (COA) 扩容机制，在堆上申请新内存并进行整段数据拷贝**。因此，在对性能要求极高的热点循环中，应优先在字面量尾部手动写好 `0` 并使用默认的 `BSA` 零拷贝版。
+
+---
+
+## 15. Timebe — 跨平台日期时间与伪随机数
+
+> **对应文件**：`Timebe.h/.cpp`（英文核心底层）、`日期时间型.h/.cpp`（中文映射层，由 `中文核心.hpp` 自动引入）。
+
+### 15.1 Timebe 结构体与时区机制
+
+`Timebe` 是白易 0.9 引入的跨平台日期时间结构体，实例自身携带时区偏移（单位：小时），时间戳换算采用纯算法实现，不依赖本地 CRT 时区环境。
+
+```cpp
+struct TBE {
+    enum {
+        Year = 1, Quarter = 2, Month = 3, Week = 4,
+        Day = 5, Hour = 6, Minute = 7, Second = 8
+    };
+    static char global_timezone; // 默认初始化为 be::get_system_timezone()
+};
+
+struct Timebe {
+    uint  year        = 1970;
+    char  month       = 1;
+    char  day         = 1;
+    char  tz_offset   = 0;    // 时区偏移（小时），如东八区为 +8
+    char  hour        = 0;
+    char  minute      = 0;
+    char  second      = 0;
+    short millisecond = 0;
+
+    Timebe(int64 timestamp_sec, char tz_hour = TBE::global_timezone);
+    int64 timestamp(NilOpt<char> tz_hour = nil) const; // 省略时使用 this->tz_offset
+};
+```
+
+- **时区约定（入加出减）**：从 Unix 秒级时间戳构造 `Timebe` 时会加上 `tz_hour * 3600` 并记录到 `tz_offset`；调用 `timestamp()` 转回 Unix 时间戳时会减去对应时区偏移。
+- **自动输出支持**：已提供 `AutoStr __AutoStr__(const Timebe&)`，可直接传入 `be::print` / `be::cout` / `c_AutoStr`，默认格式化为 `YYYY-MM-DD HH:MM:SS`（`millisecond != 0` 时附加 `.mmm`）。
+
+### 15.2 日期字面量语法
+
+通过自定义字面量 `_y` 与运算符 `/`、`+` 重载，可在代码中直观书写日期时间（默认使用 `TBE::global_timezone`）：
+
+```cpp
+Timebe d1 = 2026_y/3/11;                  // 2026-03-11 00:00:00（本地全局时区）
+Timebe d2 = 2026_y/3/11/ 12/30/10;        // 2026-03-11 12:30:10
+Timebe d3 = (2026_y/3/11/ 12/30/10) + 0;  // + offset 显式指定 tz_offset（此处为 UTC+0）
+```
+
+### 15.3 常用时间函数与中文映射
+
+| 英文接口 (`namespace be` / `Timebe.h`) | 中文别名 (`日期时间型.h`) | 说明 |
+|---|---|---|
+| `Timebe` | `日期时间型` | 二者提供构造、转换与赋值重载，可无缝互转 |
+| `TBE::Year..Second` / `TBE::global_timezone` | `期::年..秒` / `期::全局时区` | 时间单位枚举与全局时区引用 |
+| `be::get_system_timezone()` | `取系统本地时区()` | 获取系统当前时区偏移小时（东八区返回 `8`） |
+| `be::now(tz_hour)` | `取现行时间(跨时区小时)` | 获取当前时间（默认 `TBE::global_timezone`） |
+| `be::parse_time(text, fmt)` | `到时间(投入文本, 格式文本)` | 解析时间文本，默认格式 `"y-m-d h:i:s"`（`y` 4位，`m/d/h/i/s` 各2位） |
+| `be::add_time(dt, part, delta)` | `增减时间(时间, 被增加部分, 增加值)` | 按 `TBE` / `期` 单位增减时间 |
+| `be::to_js_time(dt)` | `到格式化JS时间(时间)` | 格式化为 RFC/JS GMT 时间字符串 |
+
+### 15.4 跨平台伪随机数
+
+同样定义在 `Timebe.h/.cpp` 中，底层采用 64 位 SplitMix64 算法，完全跨平台且突破标准 CRT `rand()` 的 `32767` 上限：
+
+| 英文接口 (`namespace be`) | 中文别名 (`日期时间型.h`) | 说明 |
+|---|---|---|
+| `be::randomize()` | `置随机数种子()` | 混合时间戳、进程时钟、调用计数与栈地址熵自动播种 |
+| `be::randomize(uint64 seed)` | `置随机数种子(int64 seed)` | 使用指定种子播种（可复现序列） |
+| `be::random(min, max)` / `be::rand(min, max)` | `取随机数(最小值, 最大值)` | 生成闭区间 `[min, max]` 内的随机整数（`min > max` 自动交换） |
+
 
 

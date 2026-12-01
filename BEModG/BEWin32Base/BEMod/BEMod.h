@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #pragma region BECore
-//#version 0.8
+//#version 0.9
 #include <BECore/BECore.h>
 #ifndef _LIB
 #ifdef _DEBUG
@@ -35,4 +35,3 @@
 #endif
 #endif
 #pragma endregion
-

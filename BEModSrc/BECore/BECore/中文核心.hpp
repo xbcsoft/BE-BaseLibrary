@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "beout.hpp"
+#include "日期时间型.h"
 
 /* 白易基础核心类型取中文别名 */
 using 字节集 = Bytes;

@@ -7,6 +7,6 @@
 #endif
 
 namespace R{
-EXTBYTE index[3514];
+EXTBYTE htmZip[7265];
 
 }

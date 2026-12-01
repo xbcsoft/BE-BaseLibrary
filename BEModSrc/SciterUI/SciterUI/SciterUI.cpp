@@ -1,4 +1,4 @@
-﻿/**@ModuleTitle:
+/**@ModuleTitle:
 *  @version:     1.0
 *  @platform:    win32(x86|x64)
 *  @compiler:    source
@@ -15,66 +15,83 @@ ISciterAPI* g_sapi = nullptr;
 HMODULE g_sciterModule = nullptr;
 POINT g_sciterMaximizedMargin = {};
 
+#pragma region BE_IGNORE
+#define WM_SCITER_POST_PAINT_SYNC (WM_APP + 0x100)
+#define TIMER_BE_TOOLTIP ((UINT_PTR)0x7E01)
 // 修改版 Sciter DLL 中预留的可写光标仲裁标志（x86/x64 各自固定 RVA）。
 #ifdef _WIN64
 static constexpr SIZE_T SCITER_CURSOR_SUPPRESS_FLAG_RVA = 0x7CF7F8;
 #else
 static constexpr SIZE_T SCITER_CURSOR_SUPPRESS_FLAG_RVA = 0x5F57F0;
 #endif
+#pragma endregion
+
+//#ifdef _WIN64
+//#define _SCITER_DLL_PATH LR"(C:\Users\admin\AppData\Local\Temp\be\sciter64_5.0.3.15_fix.dll)"
+//#else
+//#define _SCITER_DLL_PATH LR"(C:\Users\admin\AppData\Local\Temp\be\sciter_5.0.3.15_fix.dll)"
+//#endif
 
 class EXP SciterUI
 {
 public:
-	/**仅需在全局初始化一次
+	/**全局初始化
+	 * @param 使用DLL路径=NULL 要使用此参数必须开启模板：使用本地DLL=true
 	 */
+	template<class T = void>
 	static void 全局初始化() {
-
-#ifdef _WIN64
-		Bytes dll = DLL::sciter64;
-		StrA s_dll = "be\\sciter64_5.0.3.15.dll";
-#else
-		Bytes dll = DLL::sciter;
-		StrA s_dll = "be\\sciter_5.0.3.15.dll";
-#endif
-		//#ifdef _WIN64
-//				s_dll = R"(C:\Users\admin\AppData\Local\Temp\be\sciter64_5.0.3.15_fixed01.dll)";
-//		#else
-//		s_dll = R"(D:\Develop\白菜Win32UI\VS-IDE本体插件\BEModSrc\SciterUI\原始库\sciter-js-sdk-5.0.3.15\bin\windows\x32\sciter.dll)";
-//		#endif
-
 		if (!g_sapi) {
-			g_sciterModule = NTCps::加载DLL(dll, s_dll);
-			//g_sciterModule = LoadLibraryW(U8toW(s_dll));
+#ifdef _SCITER_DLL_PATH
+			g_sciterModule = LoadLibraryW(_SCITER_DLL_PATH);
+#else
+#ifdef _WIN64
+			Bytes dll = DLL::sciter64;
+			StrA s_dll = "be\\sciter64_5.0.3.15_x.dll";
+#else
+			Bytes dll = DLL::sciter;
+			StrA s_dll = "be\\sciter_5.0.3.15_x.dll";
+#endif
+			g_sciterModule = NTCps::加载DLL(dll, s_dll, true);
+#endif
+			__初始化();
+		}
+	}
+	static void __初始化() {
+		auto getSciterAPI = (SciterAPI_ptr)GetProcAddress(g_sciterModule, "SciterAPI");
+		g_sapi = _SAPI(getSciterAPI());
 
-			auto getSciterAPI = (SciterAPI_ptr)GetProcAddress(g_sciterModule, "SciterAPI");
-			g_sapi = _SAPI(getSciterAPI());
-
-			//g_sciterModule = NULL;
+		//g_sciterModule = NULL;
 
 #ifdef _DEBUG
-			g_sapi->SciterSetOption(NULL, SCITER_SET_SCRIPT_RUNTIME_FEATURES,
-				ALLOW_FILE_IO | ALLOW_SOCKET_IO | ALLOW_EVAL | ALLOW_SYSINFO);
-			g_sapi->SciterSetOption(NULL, SCITER_SET_DEBUG_MODE, TRUE);
+		g_sapi->SciterSetOption(NULL, SCITER_SET_SCRIPT_RUNTIME_FEATURES,
+			ALLOW_FILE_IO | ALLOW_SOCKET_IO | ALLOW_EVAL | ALLOW_SYSINFO);
+		g_sapi->SciterSetOption(NULL, SCITER_SET_DEBUG_MODE, TRUE);
 #endif
 
-			// Sciter 5.0.3.15 会在非空文本选区的终点继续绘制 caret。
-			// 约一个系统闪烁周期后 caret 消失，肉眼看起来就像选区在收尾时又闪了一次。
-			static const BYTE masterFixCss[] =
-				"[sciter-selection-caret-hidden]{text-selection-caret-color:transparent !important;}"
-				"menu.context {min-width: 150px !important}"
-				"menu.context>li{padding:4px 16px !important;foreground-image:none !important;flow:horizontal !important;}"
-				"menu.context>li>span{margin-left:* !important;}";
-			g_sapi->SciterAppendMasterCSS(masterFixCss, sizeof(masterFixCss) - 1);
+		// Sciter 5.0.3.15 会在非空文本选区的终点继续绘制 caret。
+		// 约一个系统闪烁周期后 caret 消失，肉眼看起来就像选区在收尾时又闪了一次。
+		static const BYTE masterFixCss[] =
+			"[sciter-selection-caret-hidden]{text-selection-caret-color:transparent !important;}"
+			"input,textarea,[selectable]{text-selection-background-color:transparent !important;text-selection-color:currentcolor !important;}"
+			"input:focus,textarea:focus,[selectable]:focus,"
+			"input:owns-popup,textarea:owns-popup,[selectable]:owns-popup,"
+			"input[sciter-ctx-open],textarea[sciter-ctx-open],[selectable][sciter-ctx-open],"
+			"input[text-menu-open],textarea[text-menu-open],[selectable][text-menu-open]"
+			"{text-selection-background-color:#0078D7 !important;text-selection-color:#ffffff !important;}"
+			"menu.context{min-width:150px;}"
+			"menu.context>li{padding:4px 16px;foreground-image:none;flow:horizontal;}"
+			"menu.context>li>span{margin-left:*;}"
+			"button{box-sizing:border-box;padding-inline:6px;}";
+		g_sapi->SciterAppendMasterCSS(masterFixCss, sizeof(masterFixCss) - 1);
 
-			const int frameX = GetSystemMetrics(SM_CXSIZEFRAME) +
-				GetSystemMetrics(SM_CXPADDEDBORDER);
-			const int frameY = GetSystemMetrics(SM_CYSIZEFRAME) +
-				GetSystemMetrics(SM_CXPADDEDBORDER);
-			const int padX = static_cast<int>(rdpi(frameX) + 0.5f);
-			const int padY = static_cast<int>(rdpi(frameY) + 0.5f);
-			g_sciterMaximizedMargin.x = padX > 1 ? padX - dpi(1) : 0;
-			g_sciterMaximizedMargin.y = padY > 1 ? padY - dpi(1) : 0;
-		}
+		const int frameX = GetSystemMetrics(SM_CXSIZEFRAME) +
+			GetSystemMetrics(SM_CXPADDEDBORDER);
+		const int frameY = GetSystemMetrics(SM_CYSIZEFRAME) +
+			GetSystemMetrics(SM_CXPADDEDBORDER);
+		const int padX = static_cast<int>(rdpi(frameX) + 0.5f);
+		const int padY = static_cast<int>(rdpi(frameY) + 0.5f);
+		g_sciterMaximizedMargin.x = padX > 1 ? padX - 1 : 0;
+		g_sciterMaximizedMargin.y = padY > 1 ? padY - 1 : 0;
 	}
 
 	struct 引擎参数
@@ -164,11 +181,47 @@ public:
 	int _shadowMargin = 0;
 	int _shadowMarginR = 0;
 	bool _isTransparentFrame = false; // 是否声明了由 HTML 完整接管非客户区的自绘框架
+	bool _isExtendedFrame = false; // 是否声明了 window-frame="extended" 扩展框架
 	bool _isDragging = false; // 是否正在被拖动或改变大小
+	bool _dragIsMove = false;
+	bool _dragFromMaximized = false;
+	bool _dragRestoreAdjusted = false;
+	int _dragRestoreShiftX = 0;
+	int _dragRestoreShiftY = 0;
+	// -1: 尚未同步；0: 普通窗口；1: 最大化。避免拖拽拉伸期间
+	// 重复写入 html[window-maximized] 属性。
+	int _windowMaximizedState = -1;
+	bool _pendingMaximizedSync = false;
+	bool _needMaxAttrSync = false;
+	bool _tempBorderCleared = false;
+	bool _app317Queued = false;
+
+	void _同步最大化属性(bool syncRoot, bool syncButton)
+	{
+		if (!hwnd || !g_sapi) return;
+		int maximizedState = IsZoomed(hwnd) ? 1 : 0;
+		_windowMaximizedState = maximizedState;
+		HELEMENT root = NULL;
+		if (g_sapi->SciterGetRootElement(hwnd, &root) != SCDOM_OK || !root) return;
+
+		if (syncButton) {
+			g_sapi->SciterSelectElements(root, "[role='window-maximize']",
+				[](HELEMENT he, LPVOID param) -> BOOL {
+				const int state = *reinterpret_cast<const int*>(param);
+				g_sapi->SciterSetAttributeByName(
+					he, "window-maximized", state ? L"" : nullptr);
+				return FALSE;
+			}, &maximizedState);
+		}
+		if (syncRoot) {
+			g_sapi->SciterSetAttributeByName(
+				root, "window-maximized", maximizedState ? L"" : nullptr);
+		}
+	}
 
 	~SciterUI()
 	{
-		_zip.关闭();
+		zip.关闭();
 	}
 
 	virtual UINT 事件_资源加载(LPSCN_LOAD_DATA pld) {
@@ -223,7 +276,7 @@ public:
 		return 返回码;
 	}
 
-	void 绑定(const 参数& cs, 窗口* 宿主窗口)
+	void 绑定(const 引擎参数& cs, 窗口* 宿主窗口)
 	{
 		if (_origWndProc != NULL) return; // 防重入保护
 		hwnd = 宿主窗口->窗口句柄;
@@ -231,7 +284,7 @@ public:
 
 		// 如果有内存zip，直接通过内存二进制数据流式加载打开
 		if (cs.内存_zip != nil) {
-			_zip.打开((Bytes&)cs.内存_zip.val);
+			zip.打开(cs.内存_zip.val, ((Bytes&)cs.内存_zip.val)._capacity() == 0);
 		}
 
 		// 1. 进行主动子类化，接管窗口消息路由，使用白易内置 of 窗口_句柄取对象 实现超低开销的对象访问
@@ -255,73 +308,77 @@ public:
 				}
 			}
 
-			// 按当前屏幕坐标重新询问用户定义的拉伸热区。
-			// WM_SETCURSOR 不能只依赖上一次 WM_NCHITTEST 的缓存，
-			// 否则快速移出热区时会短暂残留错误光标。
-			auto queryCustomResizeHit = [&](POINT screenPoint) -> 可空<char> {
-				if (pThis->_shadowMargin <= 0 || IsZoomed(hwnd)) return nil;
-				if (!pThis->_允许窗口边缘拉伸(hwnd)) return nil;
-				RECT rc = {};
-				if (!GetWindowRect(hwnd, &rc)) return nil;
-				const int x = screenPoint.x - rc.left;
-				const int y = screenPoint.y - rc.top;
-				const int w = rc.right - rc.left;
-				const int h = rc.bottom - rc.top;
-				const int activeMargin = dpi(pThis->_shadowMargin - 1);
-				const int cornerMargin = dpi(pThis->_shadowMargin < 10 ? 10 : pThis->_shadowMargin);
-
-				const bool inLeft = x >= 0 && x < activeMargin;
-				const bool inRight = x >= w - activeMargin && x < w;
-				const bool inTop = y >= 0 && y < activeMargin;
-				const bool inBottom = y >= h - activeMargin && y < h;
-				const bool inCornerLeft = x >= 0 && x < cornerMargin;
-				const bool inCornerRight = x >= w - cornerMargin && x < w;
-				const bool inCornerTop = y >= 0 && y < cornerMargin;
-				const bool inCornerBottom = y >= h - cornerMargin && y < h;
-
-				return pThis->事件_窗口外围被拉伸(
-					x, y, w, h,
-					inLeft, inRight, inTop, inBottom,
-					inCornerLeft, inCornerRight, inCornerTop, inCornerBottom);
-			};
-
-			auto setCustomResizeCursor = [](char hit) -> bool {
-				LPCWSTR cursorId = nullptr;
-				switch (hit) {
-				case HTLEFT:
-				case HTRIGHT: cursorId = IDC_SIZEWE; break;
-				case HTTOP:
-				case HTBOTTOM: cursorId = IDC_SIZENS; break;
-				case HTTOPLEFT:
-				case HTBOTTOMRIGHT: cursorId = IDC_SIZENWSE; break;
-				case HTTOPRIGHT:
-				case HTBOTTOMLEFT: cursorId = IDC_SIZENESW; break;
-				default:
-					_设置Sciter内部光标屏蔽(false);
-					return false;
-				}
-				_设置Sciter内部光标屏蔽(true);
-				SetCursor(LoadCursorW(nullptr, cursorId));
-				return true;
-			};
-
-
 			switch (msg) {
 			case WM_ENTERSIZEMOVE: {
-				pThis->_isDragging = true; break;
+				pThis->_isDragging = true;
+				if (IsZoomed(hwnd)) {
+					pThis->_dragIsMove = true;
+					pThis->_dragFromMaximized = true;
+					pThis->_dragRestoreAdjusted = false;
+					pThis->_dragRestoreShiftX = 0;
+					pThis->_dragRestoreShiftY = 0;
+				}
+				break;
 			}
 			case WM_EXITSIZEMOVE: {
-				pThis->_isDragging = false; break;
+				pThis->_重置拖拽状态(false, false, false);
+				break;
 			}
 			case WM_WINDOWPOSCHANGING: {
 				auto* wp = (WINDOWPOS*)lParam;
+				pThis->_调整最大化拖拽还原位置(wp);
 				if ((wp->flags & SWP_NOSIZE) && pThis->_isDragging) {
 					// 仅移动窗口（且处于拖动状态）时，完全绕过 Sciter 引擎的计算，防止引擎在内部进行排版计算导致拖动阻力
 					return CallWindowProcW(pThis->_origWndProc, hwnd, msg, wParam, lParam);
 				}
+				if (pThis->_isExtendedFrame && IsWindowVisible(hwnd) && !IsIconic(hwnd) &&
+					pThis->_windowMaximizedState != 1 && !pThis->_tempBorderCleared && !(wp->flags & SWP_NOSIZE) &&
+					!(pThis->_isDragging && !pThis->_dragIsMove)) {
+					RECT rcCur = {};
+					MONITORINFO mi = { sizeof(mi) };
+					HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+					if (GetWindowRect(hwnd, &rcCur) && hMon && GetMonitorInfoW(hMon, &mi)) {
+						const int workW = mi.rcWork.right - mi.rcWork.left;
+						const int workH = mi.rcWork.bottom - mi.rcWork.top;
+						const int curW = rcCur.right - rcCur.left;
+						const int curH = rcCur.bottom - rcCur.top;
+						if (wp->cx >= workW && wp->cy >= workH &&
+							(wp->cx > curW + 50 || wp->cy > curH + 50)) {
+							HELEMENT root = NULL, bodyEl = NULL;
+							if (g_sapi && g_sapi->SciterGetRootElement(hwnd, &root) == SCDOM_OK && root &&
+								g_sapi->SciterGetNthChild(root, 1, &bodyEl) == SCDOM_OK && bodyEl) {
+								wchar_t bgBuf[64] = {};
+								auto readBg = [](HELEMENT el, wchar_t* out, size_t cap) {
+									out[0] = L'\0';
+									struct Ctx { wchar_t* out; size_t cap; } ctx = { out, cap };
+									g_sapi->SciterGetStyleAttributeCB(el, "background-color",
+										[](LPCWSTR text, UINT len, LPVOID param) {
+										auto* c = reinterpret_cast<Ctx*>(param);
+										if (text && len > 0 && len < c->cap) {
+											wcsncpy_s(c->out, c->cap, text, len);
+										}
+									}, &ctx);
+								};
+								readBg(bodyEl, bgBuf, _countof(bgBuf));
+								if (!bgBuf[0] || _wcsicmp(bgBuf, L"transparent") == 0 ||
+									(wcsncmp(bgBuf, L"rgba(", 5) == 0 && (wcsstr(bgBuf, L",0)") != nullptr || wcsstr(bgBuf, L", 0)") != nullptr))) {
+									readBg(root, bgBuf, _countof(bgBuf));
+								}
+								pThis->_tempBorderCleared = true;
+								g_sapi->SciterSetStyleAttribute(bodyEl, "border-color", bgBuf[0] ? bgBuf : L"transparent");
+								g_sapi->SciterUpdateWindow(hwnd);
+								RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE);
+							}
+						}
+					}
+				}
 				break;
 			}
 			case WM_NCPAINT: // 拦截非客户区重绘，防止拖动窗口时 DWM 尝试使用 GDI 绘制边框导致严重的掉帧和卡顿
+				if (pThis->_isTransparentFrame) {
+					return 0;
+				}
+				break;
 			case WM_NCCALCSIZE:
 			{
 				if (pThis->_isTransparentFrame) {
@@ -329,6 +386,19 @@ public:
 					// 消除原生非客户区尺寸，完美保留 Win32 原生行为同时由我们自绘
 					return 0;
 				}
+				if (pThis->_isExtendedFrame && wParam == TRUE && IsZoomed(hwnd)) {
+					// extended 模式下最大化时，系统会把建议窗口矩形向外扩出不可见缩放边框厚度，
+					// 若不裁剪回工作区，顶部标题栏与右上角控制按钮会被挤出屏幕外侧。
+					lr = SciterProcND(hwnd, msg, wParam, lParam, &handled);
+					auto* p = reinterpret_cast<NCCALCSIZE_PARAMS*>(lParam);
+					MONITORINFO mi = { sizeof(mi) };
+					HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+					if (hMon && GetMonitorInfoW(hMon, &mi)) {
+						p->rgrc[0] = mi.rcWork;
+					}
+					return handled ? lr : 0;
+				}
+				break;
 			}
 			case WM_NCACTIVATE: {
 				if (pThis->_isTransparentFrame) { //
@@ -337,7 +407,39 @@ public:
 				}
 				break;
 			}
+			case WM_ERASEBKGND: {
+				if (pThis->_isExtendedFrame || pThis->_isTransparentFrame) {
+					return 1;
+				}
+				break;
+			}
 			case WM_SIZE: {
+				bool stateTransitioned = false;
+				if (wParam == SIZE_MAXIMIZED || wParam == SIZE_RESTORED) {
+					// transparent 分层窗口不改写根属性；extended 等非 transparent 窗口只在
+					// WM_SIZE 同步更新 [role="window-maximize"] 局部按钮属性，根节点
+					// html[window-maximized] 延后至新尺寸 WM_PAINT 呈递后再写入，避免阻塞首帧引发白框闪烁。
+					const int maximizedState = wParam == SIZE_MAXIMIZED ? 1 : 0;
+					if (pThis->_windowMaximizedState != maximizedState) {
+						stateTransitioned = true;
+						if (!pThis->_isTransparentFrame) {
+							pThis->_windowMaximizedState = maximizedState;
+							pThis->_同步最大化属性(false, true);
+							if (!IsWindowVisible(hwnd)) {
+								pThis->_同步最大化属性(true, false);
+							} else {
+								pThis->_pendingMaximizedSync = true;
+							}
+						}
+					}
+					if (wParam == SIZE_MAXIMIZED && pThis->_isDragging && pThis->_dragIsMove) {
+						pThis->_dragFromMaximized = true;
+						pThis->_dragRestoreAdjusted = false;
+						pThis->_dragRestoreShiftX = 0;
+						pThis->_dragRestoreShiftY = 0;
+					}
+				}
+
 				if (pThis->_shadowMargin > 0) {
 					// 拖动拉伸的每一步也会收到 SIZE_RESTORED。旧实现每一步都
 					// 清空并恢复 box-shadow，造成透明表面反复重建和底部残影。
@@ -346,33 +448,40 @@ public:
 					if (wParam == SIZE_MAXIMIZED) {
 						newLayoutState = 1;
 					} else if (wParam == SIZE_RESTORED) {
-						newLayoutState = 0;
-						RECT rc;
+						RECT rc = {};
 						GetWindowRect(hwnd, &rc);
 						HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-						MONITORINFO mi = { sizeof(mi) };
-						if (GetMonitorInfoW(hMon, &mi)) {
-							int w = rc.right - rc.left;
-							int h = rc.bottom - rc.top;
-							int workW = mi.rcWork.right - mi.rcWork.left;
-							int workH = mi.rcWork.bottom - mi.rcWork.top;
-
-							const bool fillsHeight = h >= workH - 2;
-							const bool fillsWidth = w >= workW - 2;
-							const bool halfWidth = abs(w - workW / 2) < 10;
-							const bool quarter = halfWidth && abs(h - workH / 2) < 10;
-
-							// 双击顶部/底部缩放边框产生的是“仅垂直铺满”：高度占满，
-							// 宽度仍是原窗口宽度。它不能与左右半屏贴靠共用 padding:0。
-							if (fillsHeight && !fillsWidth && !halfWidth) {
-								newLayoutState = 3;
-							} else if (fillsHeight || fillsWidth || quarter) {
-								newLayoutState = 2; // 贴边状态 (Snapped)
-							}
-						}
+						newLayoutState = _计算贴靠阴影布局状态(
+							rc.right - rc.left, rc.bottom - rc.top, hMon);
 					}
 
 					pThis->_应用阴影布局状态(newLayoutState, FALSE);
+				}
+				if (pThis->_isExtendedFrame && stateTransitioned && IsWindowVisible(hwnd)) {
+					if (wParam == SIZE_MAXIMIZED) {
+						// extended 模式将类背景刷置为 NULL_BRUSH 且拦截 WM_ERASEBKGND，
+						// 最大化窗口尺寸骤增后，内核新分配的 DWM 重定向表面未绘制区域默认为纯黑 (0x00000000)。
+						// 当页面 DOM/SVG 较复杂导致 Sciter 首帧重排重绘超过一个 VSync 周期时，
+						// DWM 会把尚未重绘的纯黑区域合成到屏幕上造成闪黑。
+						// 在调用 SciterProcND(WM_SIZE) 之前立即用页面实际背景色填充客户区即可彻底消除闪黑。
+						COLORREF bg = RGB(255, 255, 255);
+						if (_读取Sciter页面背景色(hwnd, bg)) {
+							if (HDC hdc = GetDC(hwnd)) {
+								RECT rcCli = {};
+								GetClientRect(hwnd, &rcCli);
+								HBRUSH hbr = CreateSolidBrush(bg);
+								FillRect(hdc, &rcCli, hbr);
+								DeleteObject(hbr);
+								ReleaseDC(hwnd, hdc);
+							}
+						}
+					}
+					lr = SciterProcND(hwnd, msg, wParam, lParam, &handled);
+					if (!handled) {
+						lr = CallWindowProcW(pThis->_origWndProc, hwnd, msg, wParam, lParam);
+					}
+					RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOERASE);
+					return handled ? lr : 0;
 				}
 				break;
 			}
@@ -380,11 +489,20 @@ public:
 				// Sciter 5 嵌入现有 Win32 窗口时不会自动维护
 					// :window-active。把原生激活状态显式同步为 DOM 属性，
 					// 供 HTML 使用 html[window-active] 选择器。
+				const bool active = LOWORD(wParam) != WA_INACTIVE;
 				HELEMENT root = NULL;
 				if (g_sapi->SciterGetRootElement(hwnd, &root) == SCDOM_OK && root) {
-					const bool active = LOWORD(wParam) != WA_INACTIVE;
 					g_sapi->SciterSetAttributeByName(
 						root, "window-active", active ? L"" : nullptr);
+				}
+				if (active) {
+					POINT pt = {};
+					RECT rc = {};
+					if (GetCursorPos(&pt) && ScreenToClient(hwnd, &pt) && GetClientRect(hwnd, &rc) && PtInRect(&rc, pt)) {
+						pThis->_重置悬停提示计时(pt);
+					}
+				} else {
+					pThis->_隐藏悬停提示(true);
 				}
 				break;
 			}
@@ -403,6 +521,16 @@ public:
 					if (cmd == SC_RESTORE && IsZoomed(hwnd) && !pWin->最大化按钮) {
 						return 0; // 仅在从最大化还原且无最大化按钮时拦截；从最小化还原 (IsIconic) 永远放行！
 					}
+				}
+
+				if (cmd == SC_MOVE) {
+					pThis->_dragIsMove = true;
+					pThis->_dragFromMaximized = IsZoomed(hwnd) != FALSE;
+					pThis->_dragRestoreAdjusted = false;
+					pThis->_dragRestoreShiftX = 0;
+					pThis->_dragRestoreShiftY = 0;
+				} else if (cmd == SC_SIZE) {
+					pThis->_重置拖拽状态(false, false, false);
 				}
 
 				// 必须在 DefWindowProc/Sciter 启动 DWM 窗口动画之前提交目标
@@ -438,7 +566,7 @@ public:
 					// 非客户区按下消息而只显示缩放光标却无法拖动。
 					return CallWindowProcW(pThis->_origWndProc, hwnd, msg, wParam, lParam);
 				}
-				if (pThis->_shadowMargin > 0 &&
+				if ((pThis->_shadowMargin > 0 || pThis->_isExtendedFrame) &&
 					IsZoomed(hwnd) && wParam == HTCLOSE) {
 					PostMessageW(hwnd, WM_CLOSE, 0, 0);
 					return 0;
@@ -457,12 +585,12 @@ public:
 				}
 				POINT screenPoint = {};
 				if (GetCursorPos(&screenPoint)) {
-					可空<char> customHit = queryCustomResizeHit(screenPoint);
-					if (customHit != nil && setCustomResizeCursor((char)customHit)) {
+					可空<char> customHit = pThis->_查询自定义拉伸命中(screenPoint);
+					if (customHit != nil && SciterUI::_应用拉伸光标((char)customHit)) {
 						return TRUE;
 					}
 				}
-				_设置Sciter内部光标屏蔽(false);
+				SciterUI::_设置Sciter内部光标屏蔽(false);
 				break;
 			}
 			case WM_NCHITTEST: {
@@ -483,105 +611,73 @@ public:
 					return HTCLIENT;
 				}
 
-				if (pThis->_shadowMargin > 0) {
-					if (IsZoomed(hwnd)) {
-						POINT screenPoint = {
-							(short)LOWORD(lParam),
-							(short)HIWORD(lParam)
-						};
-						MONITORINFO monitorInfo = { sizeof(monitorInfo) };
-						HMONITOR monitor =
-							MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+				if ((pThis->_shadowMargin > 0 || pThis->_isTransparentFrame || pThis->_isExtendedFrame) && IsZoomed(hwnd)) {
+					POINT screenPoint = {
+						(short)LOWORD(lParam),
+						(short)HIWORD(lParam)
+					};
+					MONITORINFO monitorInfo = { sizeof(monitorInfo) };
+					HMONITOR monitor =
+						MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
 
-						// 最大化时屏幕最顶部 (y == rcWork.top) 恰好位于 DOM 边界上，
-						// 向内容区探测 1 个物理像素直接请 Sciter 引擎识别。
-						// 若右上角命中关闭按钮则返回 HTCLOSE，其余交给下方映射为 HTCAPTION。
-						if (GetMonitorInfoW(monitor, &monitorInfo) &&
-							screenPoint.y == monitorInfo.rcWork.top) {
-							LPARAM probeLparam = MAKELPARAM(screenPoint.x, monitorInfo.rcWork.top + 1);
-							BOOL probeHandled = FALSE;
-							LRESULT probeLr = SciterProcND(hwnd, msg, wParam, probeLparam, &probeHandled);
-							if (probeHandled && probeLr == HTCLOSE) {
+					LRESULT topProbeLr = 0;
+					bool hasTopProbeLr = false;
+					// 最大化时屏幕最顶部 (y == rcWork.top) 恰好位于 DOM 边界上，
+					// 向内容区探测直接请 Sciter 引擎识别。
+					// 若右上角命中关闭按钮则返回 HTCLOSE，其余标题栏区域确保映射为 HTCAPTION。
+					if (GetMonitorInfoW(monitor, &monitorInfo) &&
+						screenPoint.y == monitorInfo.rcWork.top) {
+						LPARAM probeLparam = MAKELPARAM(screenPoint.x, monitorInfo.rcWork.top + dpi(2));
+						BOOL probeHandled = FALSE;
+						LRESULT probeLr = SciterProcND(hwnd, msg, wParam, probeLparam, &probeHandled);
+						if (probeHandled) {
+							hasTopProbeLr = true;
+							topProbeLr = probeLr;
+							if (probeLr == HTCLOSE) {
 								return HTCLOSE;
 							}
 						}
-
-						// 最大化时全屏为 HTCLIENT，彻底杜绝边缘误拉伸
-						lr = SciterProcND(hwnd, msg, wParam, lParam, &handled);
-						if (handled) {
-							switch (lr) {
-								// 最大化窗口不能从顶部继续拉伸，但原生窗口会把
-								// 最顶端视作标题栏：可向下拖动还原，也可双击还原。
-							case HTCAPTION:
-							case HTTOP:
-							case HTTOPLEFT:
-							case HTTOPRIGHT:
-								return HTCAPTION;
-							case HTRIGHT:
-							case HTLEFT:
-							case HTBOTTOM:
-							case HTBOTTOMLEFT:
-							case HTBOTTOMRIGHT:
-								return HTCLIENT;
-							}
-						}
-						return HTCLIENT;
 					}
 
+					// 最大化时全屏为 HTCLIENT，彻底杜绝边缘误拉伸
+					lr = SciterProcND(hwnd, msg, wParam, lParam, &handled);
+					const LRESULT effectiveLr =
+						(handled && lr != HTCLIENT) ? lr : (hasTopProbeLr ? topProbeLr : lr);
+					if (handled || hasTopProbeLr) {
+						switch (effectiveLr) {
+							// 最大化窗口不能从顶部继续拉伸，但原生窗口会把
+							// 最顶端视作标题栏：可向下拖动还原，也可双击还原。
+						case HTCAPTION:
+						case HTTOP:
+						case HTTOPLEFT:
+						case HTTOPRIGHT:
+							return HTCAPTION;
+						case HTRIGHT:
+						case HTLEFT:
+						case HTBOTTOM:
+						case HTBOTTOMLEFT:
+						case HTBOTTOMRIGHT:
+							return HTCLIENT;
+						}
+					}
+					return HTCLIENT;
+				}
+
+				if (pThis->_shadowMargin > 0) {
 					POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
-					RECT rc; GetWindowRect(hwnd, &rc);
-					int x = pt.x - rc.left;
-					int y = pt.y - rc.top;
-					int w = rc.right - rc.left;
-					int h = rc.bottom - rc.top;
-
-					int activeMargin = dpi(pThis->_shadowMargin -1);
-					int cornerMargin = dpi(pThis->_shadowMargin < 10 ? 10 : pThis->_shadowMargin);
-
-					// 仅在外围阴影区及微调区内触发 Win32 原生拉伸，物理分辨率缩放后依然保留充足安全空间给滚动条
-					bool inLeft = (x >= 0 && x < activeMargin);
-					bool inRight = (x >= w - activeMargin && x < w);
-					bool inTop = (y >= 0 && y < activeMargin);
-					bool inBottom = (y >= h - activeMargin && y < h);
-
-					// 四角使用独立的大热区，不要求鼠标同时落入两条较窄的
-					// 边缘热区。这样右下角斜向拉伸容易触发，又不会扩大整条
-					// 右边缘去抢占内容区或滚动条。
-					bool inCornerLeft = (x >= 0 && x < cornerMargin);
-					bool inCornerRight = (x >= w - cornerMargin && x < w);
-					bool inCornerTop = (y >= 0 && y < cornerMargin);
-					bool inCornerBottom = (y >= h - cornerMargin && y < h);
-
-					// 优先触发回调事件，供用户高度定制阴影窗口拉伸/命中逻辑
-					可空<char> customRes = pThis->事件_窗口外围被拉伸(
-						x, y, w, h,
-						inLeft, inRight, inTop, inBottom,
-						inCornerLeft, inCornerRight, inCornerTop, inCornerBottom);
+					char edgeHit = 0;
+					可空<char> customRes = pThis->_查询自定义拉伸命中(pt, &edgeHit);
 					if (customRes != nil) {
 						// 命中测试阶段立即切换光标，消除从 DOM/滚动条进入
 						// 自定义拉伸热区时等待 WM_SETCURSOR 的单帧闪烁。
-						setCustomResizeCursor((char)customRes);
+						SciterUI::_应用拉伸光标((char)customRes);
 						return (LRESULT)(char)customRes;
 					}
 
-					if (inCornerLeft && inCornerTop) {
-						setCustomResizeCursor(HTTOPLEFT); return HTTOPLEFT;
+					if (edgeHit != 0) {
+						SciterUI::_应用拉伸光标(edgeHit);
+						return edgeHit;
 					}
-					if (inCornerRight && inCornerTop) {
-						setCustomResizeCursor(HTTOPRIGHT); return HTTOPRIGHT;
-					}
-					if (inCornerLeft && inCornerBottom) {
-						setCustomResizeCursor(HTBOTTOMLEFT); return HTBOTTOMLEFT;
-					}
-					if (inCornerRight && inCornerBottom) {
-						setCustomResizeCursor(HTBOTTOMRIGHT); return HTBOTTOMRIGHT;
-					}
-
-					// 四边仍维持较窄的命中范围。
-					if (inLeft) { setCustomResizeCursor(HTLEFT); return HTLEFT; }
-					if (inRight) { setCustomResizeCursor(HTRIGHT); return HTRIGHT; }
-					if (inTop) { setCustomResizeCursor(HTTOP); return HTTOP; }
-					if (inBottom) { setCustomResizeCursor(HTBOTTOM); return HTBOTTOM; }
 
 					// 处于内部 body 内容区域（包含滚动条），完全交由 Sciter 处理，彻底消除游标反复闪烁与干扰
 					lr = SciterProcND(hwnd, msg, wParam, lParam, &handled);
@@ -608,10 +704,93 @@ public:
 				}
 				break;
 			}
+			case WM_PAINT: {
+				lr = SciterProcND(hwnd, msg, wParam, lParam, &handled);
+				if (!handled) {
+					lr = CallWindowProcW(pThis->_origWndProc, hwnd, msg, wParam, lParam);
+				}
+				if (pThis->_pendingMaximizedSync || pThis->_tempBorderCleared) {
+					if (pThis->_pendingMaximizedSync) {
+						pThis->_pendingMaximizedSync = false;
+						pThis->_needMaxAttrSync = true;
+					}
+					if (!pThis->_app317Queued) {
+						pThis->_app317Queued = true;
+						PostMessageW(hwnd, WM_SCITER_POST_PAINT_SYNC, 0, 0);
+					}
+				}
+				return lr;
+			}
+			case WM_SCITER_POST_PAINT_SYNC: {
+				pThis->_app317Queued = false;
+				if (pThis->_tempBorderCleared) {
+					pThis->_tempBorderCleared = false;
+					HELEMENT root = NULL, bodyEl = NULL;
+					if (g_sapi && g_sapi->SciterGetRootElement(hwnd, &root) == SCDOM_OK && root &&
+						g_sapi->SciterGetNthChild(root, 1, &bodyEl) == SCDOM_OK && bodyEl) {
+						g_sapi->SciterSetStyleAttribute(bodyEl, "border-color", nullptr);
+					}
+				}
+				if (pThis->_needMaxAttrSync) {
+					pThis->_needMaxAttrSync = false;
+					if (!pThis->_isTransparentFrame) {
+						pThis->_同步最大化属性(true, true);
+					}
+				}
+				return 0;
+			}
+			case WM_MOUSEMOVE: {
+				POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+				if (!pThis->_mouseLeaveTracked) {
+					TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hwnd, 0 };
+					if (TrackMouseEvent(&tme)) {
+						pThis->_mouseLeaveTracked = true;
+					}
+				}
+				if ((wParam & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) != 0) {
+					pThis->_隐藏悬停提示(true);
+				} else {
+					pThis->_重置悬停提示计时(pt);
+				}
+				break;
+			}
+			case WM_MOUSELEAVE: {
+				pThis->_mouseLeaveTracked = false;
+				pThis->_隐藏悬停提示(true);
+				break;
+			}
+			case WM_LBUTTONDOWN:
+			case WM_RBUTTONDOWN:
+			case WM_MBUTTONDOWN:
+			case WM_MOUSEWHEEL:
+			case WM_KEYDOWN:
+			case WM_NCMOUSEMOVE: {
+				pThis->_隐藏悬停提示(true);
+				break;
+			}
+			case WM_TIMER: {
+				if (wParam == TIMER_BE_TOOLTIP) {
+					pThis->_弹出悬停提示();
+					return 0;
+				}
+				break;
+			}
 			default:
 				break;
 			}
+			if (msg == WM_DESTROY) {
+				pThis->_销毁悬停提示();
+			}
 			lr = SciterProcND(hwnd, msg, wParam, lParam, &handled);
+			if (msg == WM_DESTROY || msg == WM_NCDESTROY) {
+				WNDPROC origProc = pThis->_origWndProc;
+				if (msg == WM_NCDESTROY) {
+					pThis->_origWndProc = NULL;
+					pThis->hwnd = NULL;
+				}
+				LRESULT origLr = origProc ? CallWindowProcW(origProc, hwnd, msg, wParam, lParam) : 0;
+				return handled ? lr : origLr;
+			}
 			if (handled) return lr;
 			lr = CallWindowProcW(pThis->_origWndProc, hwnd, msg, wParam, lParam);
 			return lr;
@@ -650,7 +829,7 @@ public:
 				Bytes fileData;
 
 				// 优先从 ZIP 内存中提取资源并填充至 outData
-				if (pThis->_zip.是否已打开()) {
+				if (pThis->zip.是否已打开()) {
 					StrW relPathW = uri;
 					if (文本_对比左边<W>(uri, L"file:///")) {
 						relPathW = (const charW*)uri + 8;
@@ -658,7 +837,7 @@ public:
 					StrU8 relPath = WtoU8(relPathW);
 					relPath = 子文本替换(relPath, "\\", "/");
 
-					fileData = pThis->_zip.读取成员(relPath);
+					fileData = pThis->zip.读取成员(relPath);
 					if (fileData) {
 						pld->outData = fileData.buf;
 						pld->outDataSize = (UINT)fileData.size;
@@ -693,8 +872,8 @@ public:
 				url = U8toW(cs.内存_url);
 			}
 			SciterLoadHtml(hwnd, htmlVal.bytes, htmlVal.len(), url);
-		} else if (_zip.是否已打开()) {
-			Bytes htmlVal = _zip.读取成员("index.html");
+		} else if (zip.是否已打开()) {
+			Bytes htmlVal = zip.读取成员("index.html");
 			if (htmlVal) {
 				SciterLoadHtml(hwnd, htmlVal.buf, htmlVal.size, L"file:///index.html");
 			}
@@ -711,10 +890,17 @@ public:
 				[](LPCWSTR text, UINT length, LPVOID param) {
 				if (!text || !length || !param) return;
 				auto* self = reinterpret_cast<SciterUI*>(param);
-				if (wcsstr(text, L"transparent")/* || wcsstr(text, L"extended")*/) {
+				if (wcsstr(text, L"transparent")) {
 					self->_isTransparentFrame = true;
+				} else if (wcsstr(text, L"extended")) {
+					self->_isExtendedFrame = true;
 				}
 			}, this);
+
+			if (!_isTransparentFrame) {
+				// 页面加载时 WM_SIZE 可能已早于根节点创建，此处补齐初始状态。
+				_同步最大化属性(true, true);
+			}
 
 			HELEMENT bodyEl = NULL;
 			g_sapi->SciterGetNthChild(root, 1, &bodyEl);
@@ -731,6 +917,41 @@ public:
 				支持DWM动效(false);
 			} else {
 				支持DWM动效(true);
+			}
+			if (_isExtendedFrame) {
+				SetClassLongPtrW(hwnd, GCLP_HBRBACKGROUND, (LONG_PTR)GetStockObject(NULL_BRUSH));
+			}
+
+			// extended 模式下全窗口即客户区，没有原生窗口自带的左/右/底隐形外延边距。
+			// 按对应原生边框厚度（可调边框用 SM_CXSIZEFRAME，其余用 SM_CXFIXEDFRAME，均加上 SM_CXPADDEDBORDER）
+			// 向内收齐，使可见矩形与同参数创建的原生 Win32 窗口一致。
+			if (_isExtendedFrame && !IsZoomed(hwnd)) {
+				RECT rcWin = {}, rcCli = {};
+				if (GetWindowRect(hwnd, &rcWin) && GetClientRect(hwnd, &rcCli)) {
+					MapWindowPoints(hwnd, HWND_DESKTOP, reinterpret_cast<POINT*>(&rcCli), 2);
+					const bool thick = (int)宿主窗口->边框 == 1;
+					const int paddedBorder = GetSystemMetrics(SM_CXPADDEDBORDER);
+					const int frameX = GetSystemMetrics(thick ? SM_CXSIZEFRAME : SM_CXFIXEDFRAME) + paddedBorder;
+					const int frameY = GetSystemMetrics(thick ? SM_CYSIZEFRAME : SM_CYFIXEDFRAME) + paddedBorder;
+					const int leftBand = rcCli.left - rcWin.left;
+					const int rightBand = rcWin.right - rcCli.right;
+					const int bottomBand = rcWin.bottom - rcCli.bottom;
+					const int subLeft = frameX > leftBand ? frameX - leftBand : 0;
+					const int subRight = frameX > rightBand ? frameX - rightBand : 0;
+					const int subBottom = frameY > bottomBand ? frameY - bottomBand : 0;
+					const int winW = rcWin.right - rcWin.left;
+					const int winH = rcWin.bottom - rcWin.top;
+					const int shrinkW = subLeft + subRight;
+					const int shrinkH = subBottom;
+					if ((shrinkW > 0 || shrinkH > 0) && winW > shrinkW && winH > shrinkH) {
+						SetWindowPos(hwnd, NULL,
+							rcWin.left + subLeft,
+							rcWin.top,
+							winW - shrinkW,
+							winH - shrinkH,
+							SWP_NOZORDER | SWP_NOACTIVATE);
+					}
+				}
 			}
 		}
 	}
@@ -773,8 +994,7 @@ public:
 		g_sapi->SciterGetNthChild(root, 1, &bodyEl);
 		g_sapi->SciterSetStyleAttribute(bodyEl, "margin", marginStr);
 	}
-private:
-	SciterZip _zip;
+
 	static void _设置Sciter内部光标屏蔽(bool enabled)
 	{
 		if (g_sciterModule) {
@@ -789,6 +1009,88 @@ private:
 		auto* targetWindow = reinterpret_cast<窗口*>(窗口_句柄取对象(targetHwnd));
 		return !targetWindow || (int)targetWindow->边框 == 1;
 	}
+
+	static bool _应用拉伸光标(char hit, UINT* sciterCursorId = nullptr)
+	{
+		LPCWSTR cursorId = nullptr;
+		UINT mappedSciterCursor = 0;
+		switch (hit) {
+		case HTLEFT:
+		case HTRIGHT:
+			cursorId = IDC_SIZEWE;
+			mappedSciterCursor = CURSOR_SIZEWE;
+			break;
+		case HTTOP:
+		case HTBOTTOM:
+			cursorId = IDC_SIZENS;
+			mappedSciterCursor = CURSOR_SIZENS;
+			break;
+		case HTTOPLEFT:
+		case HTBOTTOMRIGHT:
+			cursorId = IDC_SIZENWSE;
+			mappedSciterCursor = CURSOR_SIZENWSE;
+			break;
+		case HTTOPRIGHT:
+		case HTBOTTOMLEFT:
+			cursorId = IDC_SIZENESW;
+			mappedSciterCursor = CURSOR_SIZENESW;
+			break;
+		default:
+			_设置Sciter内部光标屏蔽(false);
+			return false;
+		}
+		if (sciterCursorId) *sciterCursorId = mappedSciterCursor;
+		_设置Sciter内部光标屏蔽(true);
+		SetCursor(LoadCursorW(nullptr, cursorId));
+		return true;
+	}
+
+	可空<char> _查询自定义拉伸命中(POINT screenPoint, char* defaultEdgeHit = nullptr)
+	{
+		if (!hwnd || _shadowMargin <= 0 || IsZoomed(hwnd) || (_isDragging && _dragIsMove)) return nil;
+		if (!_允许窗口边缘拉伸(hwnd)) return nil;
+
+		RECT rc = {};
+		if (!GetWindowRect(hwnd, &rc)) return nil;
+		const int x = screenPoint.x - rc.left;
+		const int y = screenPoint.y - rc.top;
+		const int w = rc.right - rc.left;
+		const int h = rc.bottom - rc.top;
+		if (x < 0 || y < 0 || x >= w || y >= h) return nil;
+
+		const int activeMargin = dpi(_shadowMargin - 1);
+		const int cornerMargin = dpi(_shadowMargin < 10 ? 10 : _shadowMargin);
+
+		const bool inLeft = x < activeMargin;
+		const bool inRight = x >= w - activeMargin;
+		const bool inTop = y < activeMargin;
+		const bool inBottom = y >= h - activeMargin;
+		const bool inCornerLeft = x < cornerMargin;
+		const bool inCornerRight = x >= w - cornerMargin;
+		const bool inCornerTop = y < cornerMargin;
+		const bool inCornerBottom = y >= h - cornerMargin;
+
+		可空<char> customRes = 事件_窗口外围被拉伸(
+			x, y, w, h,
+			inLeft, inRight, inTop, inBottom,
+			inCornerLeft, inCornerRight, inCornerTop, inCornerBottom);
+		if (customRes != nil) return customRes;
+
+		if (defaultEdgeHit) {
+			if (inCornerLeft && inCornerTop) *defaultEdgeHit = HTTOPLEFT;
+			else if (inCornerRight && inCornerTop) *defaultEdgeHit = HTTOPRIGHT;
+			else if (inCornerLeft && inCornerBottom) *defaultEdgeHit = HTBOTTOMLEFT;
+			else if (inCornerRight && inCornerBottom) *defaultEdgeHit = HTBOTTOMRIGHT;
+			else if (inLeft) *defaultEdgeHit = HTLEFT;
+			else if (inRight) *defaultEdgeHit = HTRIGHT;
+			else if (inTop) *defaultEdgeHit = HTTOP;
+			else if (inBottom) *defaultEdgeHit = HTBOTTOM;
+		}
+		return nil;
+	}
+	SciterZip zip;
+
+private:
 
 	static HELEMENT _查找文本编辑框(HELEMENT target)
 	{
@@ -818,226 +1120,145 @@ private:
 			return;
 		}
 
-		static const wchar_t syncScript[] =
-			L"var api = this.edit || this.textarea || this.plaintext;"
-			L"var selected = api && typeof api.selectionText === 'string' && api.selectionText.length > 0;"
-			L"if(selected) this.setAttribute('sciter-selection-caret-hidden','');"
+		static constexpr wchar_t syncScript[] =
+			L"var a=this.edit||this.textarea||this.plaintext;"
+			L"if(a&&typeof a.selectionText==='string'&&a.selectionText.length>0)this.setAttribute('sciter-selection-caret-hidden','');"
 			L"else this.removeAttribute('sciter-selection-caret-hidden');";
 		SciterObj r;
 		g_sapi->SciterEvalElementScript(
-			editor, syncScript, (UINT)wcslen(syncScript), &r.val);
+			editor, syncScript, (UINT)(sizeof(syncScript) / sizeof(wchar_t) - 1), &r.val);
 	}
 
 	static void _注入文本编辑历史API(HELEMENT documentElement)
 	{
-		static const wchar_t historyScript[] = LR"BEJS(
-(function(global) {
-  if(global.BETextHistory) return;
-
-  var states = new WeakMap();
-  var enabled = false;
-  var execOwner = null;
-  var nativeExecCommand = null;
-  var proxyExecCommand = null;
-  var boundTargets = [];
-
-  function editorOf(target) {
-    return target && (target.edit || target.password || target.textarea || target.plaintext || target.htmlarea);
-  }
-
-  function isEditor(target) {
-    return !!editorOf(target);
-  }
-
-  function snapshot(target) {
-    var editor = editorOf(target);
-    return {
-      value: target.value || "",
-      start: editor ? editor.selectionStart : 0,
-      end: editor ? editor.selectionEnd : 0
-    };
-  }
-
-  function stateOf(target) {
-    var state = states.get(target);
-    if(!state) {
-      state = { undo: [], redo: [], current: snapshot(target), applying: false, ignoreValue: null, lastEditAt: 0 };
-      states.set(target, state);
-    }
-    return state;
-  }
-
-  function remember(target) {
-    var state = stateOf(target);
-    if(state.applying) return;
-    var next = snapshot(target);
-    if(state.ignoreValue !== null) {
-      if(next.value === state.ignoreValue) {
-        state.current = next;
-        state.ignoreValue = null;
-        return;
-      }
-      state.ignoreValue = null;
-    }
-    var now = Date.now();
-    if(next.value === state.current.value) {
-      state.current = next;
-      return;
-    }
-    if(!state.lastEditAt || now - state.lastEditAt > 800) {
-      state.undo.push(state.current);
-      if(state.undo.length > 100) state.undo.shift();
-    }
-    state.current = next;
-    state.redo.length = 0;
-    state.lastEditAt = now;
-  }
-
-  function breakGroup(target) {
-    stateOf(target).lastEditAt = 0;
-  }
-
-  function restore(target, value) {
-    var state = stateOf(target);
-    state.applying = true;
-    state.ignoreValue = value.value;
-    target.value = value.value;
-    target.focus();
-    var editor = editorOf(target);
-    if(editor && typeof editor.selectRange === "function") editor.selectRange(value.start, value.end);
-    state.current = snapshot(target);
-    state.applying = false;
-  }
-
-  function move(target, redo) {
-    if(!isEditor(target)) return false;
-    var state = stateOf(target);
-    var source = redo ? state.redo : state.undo;
-    var destination = redo ? state.undo : state.redo;
-    if(!source.length) return false;
-    destination.push(state.current);
-    restore(target, source.pop());
-    state.lastEditAt = 0;
-    return true;
-  }
-
-  function onKeyDown(evt) {
-    var target = evt.currentTarget || evt.target;
-    if(!isEditor(target)) return;
-    stateOf(target);
-    var code = evt.keyCode || 0;
-    var ctrl = evt.ctrlKey || evt.metaKey;
-    if(ctrl && !evt.altKey && code === 90) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      target.execCommand(evt.shiftKey ? "edit:redo" : "edit:undo");
-      return;
-    }
-    if(ctrl && !evt.altKey && code === 89) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      target.execCommand("edit:redo");
-      return;
-    }
-    if(ctrl || code === 8 || code === 13 || code === 46 ||
-       code === 257 || code === 259 || code === 261 ||
-       (code >= 262 && code <= 269)) breakGroup(target);
-  }
-
-  function onInput(evt) {
-    var target = evt.currentTarget || evt.target;
-    if(isEditor(target)) remember(target);
-  }
-
-  function onFocus(evt) {
-    var target = evt.currentTarget || evt.target;
-    if(isEditor(target)) stateOf(target);
-  }
-
-  function onMouseUp(evt) {
-    var target = evt.currentTarget || evt.target;
-    if(isEditor(target) && evt.button !== 2) breakGroup(target);
-  }
-
-  function bind(target) {
-    if(!isEditor(target) || boundTargets.indexOf(target) >= 0) return;
-    stateOf(target);
-    target.addEventListener("keydown", onKeyDown, true);
-    target.addEventListener("input", onInput, true);
-    target.addEventListener("focus", onFocus, true);
-    target.addEventListener("mouseup", onMouseUp, true);
-    boundTargets.push(target);
-  }
-
-  function bindAll() {
-    document.querySelectorAll('input[type="text"], input[type="password"], textarea, plaintext, htmlarea')
-      .forEach(bind);
-  }
-
-  function findExecOwner() {
-    var owner = Element.prototype;
-    while(owner && !Object.prototype.hasOwnProperty.call(owner, "execCommand"))
-      owner = Object.getPrototypeOf(owner);
-    return owner;
-  }
-
-  function enable() {
-    if(enabled) {
-      bindAll();
-      return true;
-    }
-    execOwner = findExecOwner();
-    if(!execOwner || typeof execOwner.execCommand !== "function") return false;
-    nativeExecCommand = execOwner.execCommand;
-    proxyExecCommand = function(command) {
-      if(enabled && isEditor(this)) {
-        if(command === "edit:undo") return move(this, false) ? 0x01 : 0x02;
-        if(command === "edit:redo") return move(this, true) ? 0x01 : 0x02;
-      }
-      return nativeExecCommand.apply(this, arguments);
-    };
-    execOwner.execCommand = proxyExecCommand;
-    enabled = execOwner.execCommand === proxyExecCommand;
-    if(!enabled) return false;
-    bindAll();
-    return true;
-  }
-
-  function disable() {
-    if(!enabled) return;
-    boundTargets.forEach(function(target) {
-      target.removeEventListener("keydown", onKeyDown, true);
-      target.removeEventListener("input", onInput, true);
-      target.removeEventListener("focus", onFocus, true);
-      target.removeEventListener("mouseup", onMouseUp, true);
-    });
-    boundTargets.length = 0;
-    if(execOwner && execOwner.execCommand === proxyExecCommand) execOwner.execCommand = nativeExecCommand;
-    enabled = false;
-  }
-
-  global.BETextHistory = {
-    enable: enable,
-    disable: disable,
-    undo: function(target) { return move(target, false); },
-    redo: function(target) { return move(target, true); },
-    canUndo: function(target) { return isEditor(target) && stateOf(target).undo.length > 0; },
-    canRedo: function(target) { return isEditor(target) && stateOf(target).redo.length > 0; },
-    attach: bind,
-    isEnabled: function() { return enabled; }
-  };
-  global.BETextHistory.enable();
-})(globalThis);
-)BEJS";
+		static constexpr wchar_t historyScript[] =
+#include "SciterHistoryJs.h"
+			;
 		SciterObj result;
 		g_sapi->SciterEvalElementScript(
-			documentElement, historyScript, (UINT)wcslen(historyScript), &result.val);
+			documentElement, historyScript, (UINT)(sizeof(historyScript) / sizeof(wchar_t) - 1), &result.val);
 	}
 
 	// -1: 尚未同步；0: 普通窗口；1: 最大化；2: 贴靠；3: 仅垂直铺满。
 	// 最小化不是一种阴影布局，必须保留最小化前的状态，否则还原时会
 	// 重复改写 DOM 样式并导致透明窗口表面重建。
 	int _shadowLayoutState = -1;
+
+	static int _计算贴靠阴影布局状态(int w, int h, HMONITOR hMon)
+	{
+		if (!hMon) return 0;
+		MONITORINFO mi = { sizeof(mi) };
+		if (!GetMonitorInfoW(hMon, &mi)) return 0;
+
+		const int workW = mi.rcWork.right - mi.rcWork.left;
+		const int workH = mi.rcWork.bottom - mi.rcWork.top;
+		const bool fillsHeight = h >= workH - 2;
+		const bool fillsWidth = w >= workW - 2;
+		const bool halfWidth = abs(w - workW / 2) < 10;
+		const bool quarter = halfWidth && abs(h - workH / 2) < 10;
+
+		// 双击顶部/底部缩放边框产生的是“仅垂直铺满”：高度占满，
+		// 宽度仍是原窗口宽度。它不能与左右半屏贴靠共用 padding:0。
+		if (fillsHeight && !fillsWidth && !halfWidth) {
+			return 3;
+		}
+		if (fillsHeight || fillsWidth || quarter) {
+			return 2; // 贴边状态 (Snapped)
+		}
+		return 0;
+	}
+
+	void _重置拖拽状态(bool isDragging = false, bool isMove = false, bool fromMaximized = false)
+	{
+		_isDragging = isDragging;
+		_dragIsMove = isMove;
+		_dragFromMaximized = fromMaximized;
+		_dragRestoreAdjusted = false;
+		_dragRestoreShiftX = 0;
+		_dragRestoreShiftY = 0;
+	}
+
+	void _调整最大化拖拽还原位置(WINDOWPOS* wp)
+	{
+		if (!wp || _shadowMargin <= 0 ||
+			!_isDragging || !_dragIsMove || !_dragFromMaximized ||
+			(wp->flags & SWP_NOMOVE)) {
+			return;
+		}
+
+		// 偏移锁存且窗口已脱离最大化后，纯移动帧直接复用偏移，避免反复查询窗口与监视器信息。
+		if (_dragRestoreAdjusted && (wp->flags & SWP_NOSIZE) && !IsZoomed(hwnd)) {
+			wp->x -= _dragRestoreShiftX;
+			wp->y -= _dragRestoreShiftY;
+			return;
+		}
+
+		RECT rcCur = {};
+		if (!GetWindowRect(hwnd, &rcCur)) return;
+		const int targetW = (wp->flags & SWP_NOSIZE) ? (rcCur.right - rcCur.left) : wp->cx;
+		const int targetH = (wp->flags & SWP_NOSIZE) ? (rcCur.bottom - rcCur.top) : wp->cy;
+		if (targetW <= 0 || targetH <= 0) return;
+
+		RECT targetRect = { wp->x, wp->y, wp->x + targetW, wp->y + targetH };
+		HMONITOR hMon = MonitorFromRect(&targetRect, MONITOR_DEFAULTTONEAREST);
+		MONITORINFO mi = { sizeof(mi) };
+		if (!GetMonitorInfoW(hMon, &mi)) return;
+
+		const int workW = mi.rcWork.right - mi.rcWork.left;
+		const int workH = mi.rcWork.bottom - mi.rcWork.top;
+		const bool targetLooksMaximized =
+			!(wp->flags & SWP_NOSIZE) && targetW >= workW && targetH >= workH;
+		// 仍处于最大化（或拖回顶部重新最大化）时不做还原偏移。
+		if (targetLooksMaximized ||
+			(IsZoomed(hwnd) && ((wp->flags & SWP_NOSIZE) || targetLooksMaximized))) {
+			return;
+		}
+
+		if (!_dragRestoreAdjusted) {
+			POINT pt = {};
+			if (!GetCursorPos(&pt)) return;
+
+			const int layoutState = _计算贴靠阴影布局状态(targetW, targetH, hMon);
+			const int shadowPx = dpi(_shadowMargin);
+			const int activeMargin = dpi(_shadowMargin - 1);
+			const int topShadowPx = (layoutState == 0) ? shadowPx : 0;
+			const int sideShadowPx = (layoutState == 0 || layoutState == 3) ? shadowPx : 0;
+
+			// 等待 Win32 完成光标锚定后再锁定偏移，避免被非光标锚定的过渡帧误算。
+			if (pt.y < wp->y - shadowPx || pt.y > wp->y + targetH ||
+				pt.x < wp->x - shadowPx || pt.x > wp->x + targetW + shadowPx) {
+				return;
+			}
+
+			_dragRestoreAdjusted = true;
+
+			{
+				const int rawRelY = pt.y - wp->y;
+				const int maxSafeRelY = (targetH > shadowPx * 2) ? (targetH - shadowPx - dpi(4)) : (targetH / 2);
+				int minRelY = topShadowPx > 0 ? (topShadowPx + dpi(8)) : (activeMargin + dpi(2));
+				if (minRelY > maxSafeRelY) minRelY = maxSafeRelY;
+				if (rawRelY < minRelY) {
+					_dragRestoreShiftY = minRelY - rawRelY;
+				}
+			}
+
+			{
+				const int minRelX = (sideShadowPx > 0 ? sideShadowPx : activeMargin) + dpi(4);
+				if (targetW > minRelX * 2 + dpi(8)) {
+					const int rawRelX = pt.x - wp->x;
+					const int maxRelX = targetW - minRelX;
+					if (rawRelX < minRelX) {
+						_dragRestoreShiftX = minRelX - rawRelX;
+					} else if (rawRelX > maxRelX) {
+						_dragRestoreShiftX = maxRelX - rawRelX;
+					}
+				}
+			}
+		}
+
+		wp->x -= _dragRestoreShiftX;
+		wp->y -= _dragRestoreShiftY;
+	}
 
 	bool _应用阴影布局状态(int newLayoutState, BOOL forceRender)
 	{
@@ -1102,6 +1323,11 @@ private:
 		// 窗口事件处理器会最先收到 SINKING（捕获）阶段。只在这一阶段
 		// 截断拉伸热区内的事件，使目标 DOM/原生滚动条没有机会改写光标。
 		// 从客户区进入非客户区时首先可能出现 MOUSE_LEAVE，因此不能只拦 MOVE。
+		if ((p->cmd & SINKING) != 0 && mouseCommand == MOUSE_IDLE) {
+			// 由底层统一 Win32 Tooltip 接管 HTML title 提示，阻止 Sciter 自带气泡重复弹出。
+			return TRUE;
+		}
+
 		if ((p->cmd & SINKING) != 0 &&
 			(mouseCommand == MOUSE_ENTER || mouseCommand == MOUSE_LEAVE ||
 				mouseCommand == MOUSE_MOVE || mouseCommand == MOUSE_IDLE)) {
@@ -1130,61 +1356,186 @@ private:
 	bool _强制自定义拉伸光标(UINT* sciterCursorId)
 	{
 		_设置Sciter内部光标屏蔽(false);
-		if (!hwnd || _shadowMargin <= 0 || IsZoomed(hwnd)) return false;
+		if (!hwnd || _shadowMargin <= 0 || IsZoomed(hwnd) || (_isDragging && _dragIsMove)) return false;
 		if (!_允许窗口边缘拉伸(hwnd)) return false;
 
 		POINT pt = {};
-		RECT rc = {};
-		if (!GetCursorPos(&pt) || !GetWindowRect(hwnd, &rc)) return false;
+		if (!GetCursorPos(&pt)) return false;
 
-		const int x = pt.x - rc.left;
-		const int y = pt.y - rc.top;
-		const int w = rc.right - rc.left;
-		const int h = rc.bottom - rc.top;
-		const int activeMargin = dpi(_shadowMargin - 1);
-		const int cornerMargin = dpi(_shadowMargin < 10 ? 10 : _shadowMargin);
-
-		可空<char> hit = 事件_窗口外围被拉伸(
-			x, y, w, h,
-			x >= 0 && x < activeMargin,
-			x >= w - activeMargin && x < w,
-			y >= 0 && y < activeMargin,
-			y >= h - activeMargin && y < h,
-			x >= 0 && x < cornerMargin,
-			x >= w - cornerMargin && x < w,
-			y >= 0 && y < cornerMargin,
-			y >= h - cornerMargin && y < h);
+		可空<char> hit = _查询自定义拉伸命中(pt);
 		if (hit == nil) return false;
 
-		LPCWSTR cursorId = nullptr;
-		switch ((char)hit) {
-		case HTLEFT:
-		case HTRIGHT:
-			cursorId = IDC_SIZEWE;
-			if (sciterCursorId) *sciterCursorId = CURSOR_SIZEWE;
-			break;
-		case HTTOP:
-		case HTBOTTOM:
-			cursorId = IDC_SIZENS;
-			if (sciterCursorId) *sciterCursorId = CURSOR_SIZENS;
-			break;
-		case HTTOPLEFT:
-		case HTBOTTOMRIGHT:
-			cursorId = IDC_SIZENWSE;
-			if (sciterCursorId) *sciterCursorId = CURSOR_SIZENWSE;
-			break;
-		case HTTOPRIGHT:
-		case HTBOTTOMLEFT:
-			cursorId = IDC_SIZENESW;
-			if (sciterCursorId) *sciterCursorId = CURSOR_SIZENESW;
-			break;
-		default:
-			return false;
+		return _应用拉伸光标((char)hit, sciterCursorId);
+	}
+
+	static bool _读取Sciter页面背景色(HWND hwnd, COLORREF& outColor)
+	{
+		if (!g_sapi || !hwnd) return false;
+		static constexpr wchar_t kScript[] =
+			L"(()=>{let c=document.body?.style.colorOf('background-color');"
+			L"if(c&&c.a>0)return c;c=document.style.colorOf('background-color');return c&&c.a>0?c:null})()";
+		VALUE val = {};
+		g_sapi->ValueInit(&val);
+		bool ok = false;
+		if (g_sapi->SciterEval(hwnd, kScript, (UINT)(sizeof(kScript) / sizeof(wchar_t) - 1), &val) && val.t == T_COLOR) {
+			INT tbgr = 0;
+			if (g_sapi->ValueIntData(&val, &tbgr) == HV_OK && (((unsigned)tbgr >> 24) & 0xFF) < 255) {
+				outColor = (COLORREF)((unsigned)tbgr & 0x00FFFFFFu);
+				ok = true;
+			}
+		}
+		g_sapi->ValueClear(&val);
+		return ok;
+	}
+
+	HWND _tooltipHwnd = NULL;
+	HELEMENT _hoverTitleEl = NULL;
+	POINT _hoverClientPt = { -1, -1 };
+	bool _hoverTimerActive = false;
+	bool _tooltipVisible = false;
+	bool _mouseLeaveTracked = false;
+
+	static HELEMENT _查找标题提示元素(HWND targetHwnd, POINT clientPt, wchar_t* outBuf, size_t outCap)
+	{
+		if (outBuf && outCap > 0) outBuf[0] = L'\0';
+		if (!g_sapi || !targetHwnd) return NULL;
+
+		HELEMENT cur = NULL;
+		if (g_sapi->SciterFindElement(targetHwnd, clientPt, &cur) != SCDOM_OK || !cur) {
+			return NULL;
 		}
 
-		_设置Sciter内部光标屏蔽(true);
-		SetCursor(LoadCursorW(nullptr, cursorId));
-		return true;
+		struct AttrCtx { wchar_t* buf; size_t cap; bool found; };
+		for (int depth = 0; cur && depth < 32; ++depth) {
+			AttrCtx ctx = { outBuf, outCap, false };
+			if (g_sapi->SciterGetAttributeByNameCB(cur, "title",
+				[](LPCWSTR text, UINT len, LPVOID param) {
+				auto* c = reinterpret_cast<AttrCtx*>(param);
+				if (text && len > 0) {
+					c->found = true;
+					if (c->buf && c->cap > 1) {
+						size_t copyLen = len < (c->cap - 1) ? len : (c->cap - 1);
+						memcpy(c->buf, text, copyLen * sizeof(wchar_t));
+						c->buf[copyLen] = L'\0';
+					}
+				}
+			}, &ctx) == SCDOM_OK && ctx.found) {
+				return cur;
+			}
+			HELEMENT parent = NULL;
+			if (g_sapi->SciterGetParentElement(cur, &parent) != SCDOM_OK || !parent || parent == cur) {
+				break;
+			}
+			cur = parent;
+		}
+		return NULL;
+	}
+
+	void _隐藏悬停提示(bool killTimer = true)
+	{
+		if (killTimer && _hoverTimerActive && hwnd) {
+			KillTimer(hwnd, TIMER_BE_TOOLTIP);
+			_hoverTimerActive = false;
+		}
+		if (_tooltipVisible && _tooltipHwnd && hwnd) {
+			TTTOOLINFOW ti = {};
+			ti.cbSize = TTTOOLINFOW_V1_SIZE;
+			ti.hwnd = hwnd;
+			ti.uId = (UINT_PTR)hwnd;
+			SendMessageW(_tooltipHwnd, TTM_TRACKACTIVATE, FALSE, (LPARAM)&ti);
+		}
+		_tooltipVisible = false;
+		_hoverTitleEl = NULL;
+	}
+
+	void _重置悬停提示计时(POINT clientPt)
+	{
+		if (!hwnd) return;
+		if (_tooltipVisible) {
+			HELEMENT curEl = _查找标题提示元素(hwnd, clientPt, nullptr, 0);
+			if (curEl && curEl == _hoverTitleEl) {
+				return;
+			}
+			_隐藏悬停提示(true);
+		}
+
+		int dx = clientPt.x - _hoverClientPt.x;
+		int dy = clientPt.y - _hoverClientPt.y;
+		if (_hoverTimerActive && dx >= -2 && dx <= 2 && dy >= -2 && dy <= 2) {
+			return;
+		}
+		_hoverClientPt = clientPt;
+		SetTimer(hwnd, TIMER_BE_TOOLTIP, 420, NULL);
+		_hoverTimerActive = true;
+	}
+
+	void _弹出悬停提示()
+	{
+		if (_hoverTimerActive && hwnd) {
+			KillTimer(hwnd, TIMER_BE_TOOLTIP);
+			_hoverTimerActive = false;
+		}
+		if (!hwnd || !IsWindowVisible(hwnd)) return;
+		if (GetForegroundWindow() != hwnd && GetActiveWindow() != hwnd) return;
+		if ((GetKeyState(VK_LBUTTON) & 0x8000) || (GetKeyState(VK_RBUTTON) & 0x8000)) return;
+
+		POINT screenPt = {};
+		if (!GetCursorPos(&screenPt)) return;
+		POINT clientPt = screenPt;
+		ScreenToClient(hwnd, &clientPt);
+		RECT rc = {};
+		if (!GetClientRect(hwnd, &rc) || !PtInRect(&rc, clientPt)) return;
+
+		wchar_t tipText[512] = {};
+		HELEMENT matchedEl = _查找标题提示元素(hwnd, clientPt, tipText, _countof(tipText));
+		if (!matchedEl || !tipText[0]) {
+			_隐藏悬停提示(false);
+			return;
+		}
+
+		if (!_tooltipHwnd) {
+			INITCOMMONCONTROLSEX icce = { sizeof(icce), ICC_WIN95_CLASSES };
+			InitCommonControlsEx(&icce);
+			_tooltipHwnd = CreateWindowExW(
+				WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE,
+				TOOLTIPS_CLASSW, NULL,
+				WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+				CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+				hwnd, NULL, GetModuleHandleW(NULL), NULL);
+			if (!_tooltipHwnd) return;
+			SendMessageW(_tooltipHwnd, TTM_SETMAXTIPWIDTH, 0, 480);
+
+			TTTOOLINFOW ti = {};
+			ti.cbSize = TTTOOLINFOW_V1_SIZE;
+			ti.uFlags = TTF_IDISHWND | TTF_TRACK | TTF_ABSOLUTE;
+			ti.hwnd = hwnd;
+			ti.uId = (UINT_PTR)hwnd;
+			ti.lpszText = const_cast<LPWSTR>(L"");
+			SendMessageW(_tooltipHwnd, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+		}
+
+		TTTOOLINFOW ti = {};
+		ti.cbSize = TTTOOLINFOW_V1_SIZE;
+		ti.uFlags = TTF_IDISHWND | TTF_TRACK | TTF_ABSOLUTE;
+		ti.hwnd = hwnd;
+		ti.uId = (UINT_PTR)hwnd;
+		ti.lpszText = tipText;
+		SendMessageW(_tooltipHwnd, TTM_UPDATETIPTEXTW, 0, (LPARAM)&ti);
+		SendMessageW(_tooltipHwnd, TTM_TRACKPOSITION, 0, (LPARAM)MAKELONG(screenPt.x + 12, screenPt.y + 20));
+		SendMessageW(_tooltipHwnd, TTM_TRACKACTIVATE, TRUE, (LPARAM)&ti);
+
+		_hoverTitleEl = matchedEl;
+		_tooltipVisible = true;
+	}
+
+	void _销毁悬停提示()
+	{
+		_隐藏悬停提示(true);
+		if (_tooltipHwnd) {
+			DestroyWindow(_tooltipHwnd);
+			_tooltipHwnd = NULL;
+		}
+		_mouseLeaveTracked = false;
 	}
 };
 
@@ -1201,8 +1552,14 @@ void SciterDom::嵌入原生控件(c_StrX 选择器, HWND childHwnd)
 	if (found && g_sapi) g_sapi->SciterAttachHwndToElement(found, childHwnd);
 }
 
-void SciterDom::浏览(c_StrU8 路径)
+void SciterDom::浏览(c_StrU8 路径, bool 相对url目录)
 {
-	执行JS脚本("Window.this.load('"+子文本替换(路径, "\\", "/")+"');");
-	if (_st)*this = _st->取文档模型();
+	if (!路径) {
+		(StrU8&)路径 = 取页面地址();
+	}
+	StrA url = 格式化文本("'%s'", 子文本替换(路径, "\\", "/"));
+	if (相对url目录) url = "document.url("+url+")";
+	bool p = 执行JS脚本("(function(u){var p=document.parentElement;if(p)p.src=u; \
+		else Window.this.load(u); return p==null})("+url+")");
+	if (p && _st)*this = _st->取文档模型();
 }

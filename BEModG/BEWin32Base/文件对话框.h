@@ -1,8 +1,7 @@
-#pragma once
+﻿#pragma once
 #include "stdafx.h"
-#include <shobjidl.h>
 #include "其他系统操作.h"
-#include "环境存取.h"
+
 
 class 文件对话框
 {

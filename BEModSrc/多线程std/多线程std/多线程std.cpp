@@ -36,7 +36,7 @@
 class EXP 线程
 {
 public:
-	using 线程函数 = be::function<void(), 128>;
+	using 线程函数 = be::function<void()>;
 
 	线程()
 	{

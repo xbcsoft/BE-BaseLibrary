@@ -1,0 +1,906 @@
+/* ==========================================================================
+   NSH Gallery - SciterUI Pure Performance Showcase
+   ========================================================================== */
+
+* {
+    box-sizing: border-box;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+button {
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    border-radius: 0;
+}
+
+@set nsh-scrollbar {
+    .base {
+        width: 7dip;
+        height: 7dip;
+        background: transparent;
+    }
+    .slider {
+        margin: 1dip;
+        border-radius: 3dip;
+        background: rgba(255, 255, 255, 0.16);
+    }
+    .slider:hover {
+        background: rgba(255, 255, 255, 0.30);
+    }
+}
+
+html {
+    width: *;
+    height: *;
+    background: #101013;
+}
+
+body {
+    width: *;
+    height: *;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    flow: vertical;
+    background: #101013;
+    color: #e4e4e7;
+}
+
+/* Light theme overrides */
+body.theme-light {
+    background: #ffffff;
+    color: #18181b;
+}
+
+.hidden {
+    display: none;
+}
+
+.spacer {
+    width: 1*;
+}
+
+/* --------------------------------------------------------------------------
+   Titlebar
+   -------------------------------------------------------------------------- */
+#titlebar {
+    width: *;
+    height: 34px;
+    min-height: 34px;
+    flow: horizontal;
+    content-vertical-align: middle;
+    background: #141418;
+    border-bottom: 1px solid #222229;
+}
+
+body.theme-light #titlebar {
+    background: #f4f4f5;
+    border-bottom-color: #e4e4e7;
+}
+
+.titlebar-drag {
+    width: 1*;
+    height: *;
+    flow: horizontal;
+    content-vertical-align: middle;
+    padding-left: 12px;
+    border-spacing: 8px;
+}
+
+.app-logo-sm {
+    width: 16px;
+    height: 16px;
+    display: block;
+}
+
+#titlewin {
+    font-size: 12px;
+    font-weight: 500;
+    color: #d4d4d8;
+}
+
+body.theme-light #titlewin {
+    color: #27272a;
+}
+
+.titlebar-controls {
+    height: *;
+    flow: horizontal;
+}
+
+.title-btn {
+    behavior: clickable;
+    width: 42px;
+    height: *;
+    flow: horizontal;
+    content-horizontal-align: center;
+    content-vertical-align: middle;
+    background: transparent;
+}
+
+.title-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.title-btn:active {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+body.theme-light .title-btn:hover {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.title-btn.btn-close:hover {
+    background: #e81123;
+}
+
+.title-btn.btn-close:active {
+    background: #b91c1c;
+}
+
+.title-btn svg {
+    width: 10px;
+    height: 10px;
+    stroke: #a1a1aa;
+    stroke-width: 1;
+    fill: none;
+    display: block;
+}
+
+body.theme-light .title-btn svg {
+    stroke: #52525b;
+}
+
+.title-btn:hover svg {
+    stroke: #ffffff;
+}
+
+body.theme-light .title-btn:hover svg {
+    stroke: #09090b;
+}
+
+.title-btn.btn-close:hover svg {
+    stroke: #ffffff;
+}
+
+.title-btn .icon-restore {
+    display: none;
+}
+
+html[window-maximized] .icon-maximize {
+    display: none;
+}
+
+html[window-maximized] .icon-restore {
+    display: block;
+}
+
+/* --------------------------------------------------------------------------
+   Workspace Split Layout
+   -------------------------------------------------------------------------- */
+#workspace {
+    width: *;
+    height: 1*;
+    flow: horizontal;
+    overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Left Sidebar
+   -------------------------------------------------------------------------- */
+#sidebar {
+    width: 228px;
+    min-width: 228px;
+    height: *;
+    flow: vertical;
+    background: #141417;
+    border-right: 1px solid #222228;
+}
+
+body.theme-light #sidebar {
+    background: #f8f8fa;
+    border-right-color: #e4e4e7;
+}
+
+#sidebar.collapsed {
+    display: none;
+}
+
+.sidebar-top {
+    width: *;
+    height: 44px;
+    min-height: 44px;
+    flow: horizontal;
+    content-vertical-align: middle;
+    padding: 0 10px 0 14px;
+    border-spacing: 8px;
+}
+
+.nsh-mark {
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+
+.nsh-brand {
+    font-size: 15px;
+    font-weight: 700;
+    color: #fafafa;
+    letter-spacing: -0.2px;
+}
+
+body.theme-light .nsh-brand {
+    color: #18181b;
+}
+
+.icon-btn {
+    behavior: clickable;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    flow: horizontal;
+    content-horizontal-align: center;
+    content-vertical-align: middle;
+    cursor: pointer;
+}
+
+.icon-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.icon-btn:active {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+body.theme-light .icon-btn:hover {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.icon-btn svg {
+    width: 15px;
+    height: 15px;
+    stroke: #a1a1aa;
+    stroke-width: 1.5;
+    fill: none;
+    display: block;
+}
+
+/* Search Box */
+.search-wrap {
+    width: *;
+    padding: 0 12px 8px 12px;
+}
+
+.search-shell {
+    width: *;
+    height: 30px;
+    flow: horizontal;
+    content-vertical-align: middle;
+    padding: 0 8px;
+    border-spacing: 6px;
+    background: #1a1a1f;
+    border: 1px solid #292932;
+    border-radius: 7px;
+}
+
+body.theme-light .search-shell {
+    background: #ffffff;
+    border-color: #d4d4d8;
+}
+
+.search-shell[input-focused] {
+    border-color: #52525b;
+}
+
+.search-ico {
+    width: 13px;
+    height: 13px;
+    stroke: #71717a;
+    stroke-width: 1.6;
+    fill: none;
+    display: block;
+}
+
+#searchInput {
+    box-sizing: border-box;
+    width: 1*;
+    min-width: 0;
+    height: 26px;
+    padding: 0;
+    border: none;
+    background: #1a1a1f;
+    color: #e4e4e7;
+    font-size: 12px;
+    content-vertical-align: middle;
+    outline: none;
+}
+
+body.theme-light #searchInput {
+    background: #ffffff;
+    color: #18181b;
+}
+
+.kbd-hint {
+    font-size: 11px;
+    color: #71717a;
+    white-space: nowrap;
+}
+
+/* Sidebar Navigation */
+#sidebarNav {
+    width: *;
+    height: 1*;
+    overflow-x: hidden;
+    overflow-y: scroll;
+    vertical-scrollbar: nsh-scrollbar;
+    padding: 2px 8px 12px 8px;
+    flow: vertical;
+}
+
+.nav-group-title {
+    padding: 12px 10px 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #71717a;
+}
+
+.nav-sub-title {
+    padding: 8px 10px 3px 10px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #63636e;
+}
+
+.nav-row {
+    behavior: clickable;
+    width: *;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    flow: horizontal;
+    content-vertical-align: middle;
+    border-spacing: 9px;
+    cursor: pointer;
+    color: #b4b4be;
+}
+
+body.theme-light .nav-row {
+    color: #52525b;
+}
+
+.nav-row:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: #f4f4f5;
+}
+
+body.theme-light .nav-row:hover {
+    background: rgba(0, 0, 0, 0.04);
+    color: #18181b;
+}
+
+.nav-row.active {
+    background: #232329;
+    border-color: #32323b;
+    color: #ffffff;
+}
+
+body.theme-light .nav-row.active {
+    background: #ffffff;
+    border-color: #e4e4e7;
+    color: #09090b;
+}
+
+.nav-row svg {
+    width: 14px;
+    height: 14px;
+    stroke: #8e8e98;
+    stroke-width: 1.5;
+    fill: none;
+    display: block;
+}
+
+.nav-row.active svg {
+    stroke: #e4e4e7;
+}
+
+body.theme-light .nav-row.active svg {
+    stroke: #18181b;
+}
+
+.nav-label {
+    width: 1*;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow-x: hidden;
+    text-overflow: ellipsis;
+}
+
+.nav-row.active .nav-label {
+    font-weight: 500;
+}
+
+.nav-empty {
+    padding: 14px 12px;
+    font-size: 12px;
+    color: #71717a;
+}
+
+/* Sidebar Footer */
+.sidebar-footer {
+    width: *;
+    height: 44px;
+    min-height: 44px;
+    border-top: 1px solid #222228;
+    flow: horizontal;
+    content-vertical-align: middle;
+    padding: 0 10px 0 16px;
+}
+
+body.theme-light .sidebar-footer {
+    border-top-color: #e4e4e7;
+}
+
+.footer-domain {
+    width: 1*;
+    font-size: 12px;
+    font-weight: 500;
+    color: #71717a;
+}
+
+/* Settings Popup */
+.nsh-popup {
+    width: 220px;
+    padding: 8px;
+    background: #1c1c21;
+    border: 1px solid #30303a;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    flow: vertical;
+    border-spacing: 2px;
+}
+
+.popup-title {
+    padding: 4px 8px 6px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #8e8e98;
+    border-bottom: 1px solid #2a2a33;
+    margin-bottom: 4px;
+}
+
+.popup-row {
+    behavior: clickable;
+    width: *;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 5px;
+    flow: horizontal;
+    content-vertical-align: middle;
+    cursor: pointer;
+    font-size: 12px;
+    color: #e4e4e7;
+}
+
+.popup-row:hover {
+    background: #2a2a32;
+}
+
+.popup-label {
+    width: 1*;
+}
+
+.popup-check,
+.popup-val {
+    font-size: 11px;
+    color: #a3e635;
+    font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   Main Content Pane
+   -------------------------------------------------------------------------- */
+#contentPane {
+    width: 1*;
+    height: *;
+    min-width: 0;
+    flow: vertical;
+    background: #101013;
+}
+
+body.theme-light #contentPane {
+    background: #ffffff;
+}
+
+#breadcrumbBar {
+    width: *;
+    height: 44px;
+    min-height: 44px;
+    flow: horizontal;
+    content-vertical-align: middle;
+    padding: 0 20px;
+    border-spacing: 6px;
+    border-bottom: 1px solid #202026;
+}
+
+body.theme-light #breadcrumbBar {
+    border-bottom-color: #e4e4e7;
+}
+
+.bc-group {
+    font-size: 13px;
+    color: #8e8e98;
+}
+
+.bc-sep {
+    width: 12px;
+    height: 12px;
+    stroke: #52525b;
+    stroke-width: 1.5;
+    fill: none;
+    display: block;
+}
+
+.bc-page {
+    font-size: 13px;
+    font-weight: 600;
+    color: #f4f4f5;
+}
+
+body.theme-light .bc-page {
+    color: #18181b;
+}
+
+/* --------------------------------------------------------------------------
+   DataTable View
+   -------------------------------------------------------------------------- */
+#viewDataTable {
+    width: *;
+    height: 1*;
+    flow: vertical;
+    padding: 14px 20px 16px 20px;
+    border-spacing: 10px;
+    overflow: hidden;
+}
+
+.dt-toolbar {
+    width: *;
+    flow: horizontal;
+    content-vertical-align: middle;
+}
+
+.segmented {
+    flow: horizontal;
+    background: #1a1a20;
+    border: 1px solid #282832;
+    border-radius: 8px;
+    padding: 2px;
+    border-spacing: 2px;
+}
+
+body.theme-light .segmented {
+    background: #f4f4f5;
+    border-color: #e4e4e7;
+}
+
+.seg-btn {
+    behavior: clickable;
+    height: 24px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #8e8e98;
+    cursor: pointer;
+    flow: horizontal;
+    content-vertical-align: middle;
+    content-horizontal-align: center;
+}
+
+.seg-btn:hover {
+    color: #e4e4e7;
+}
+
+.seg-btn.active {
+    background: #2c2c35;
+    color: #ffffff;
+}
+
+body.theme-light .seg-btn.active {
+    background: #ffffff;
+    color: #18181b;
+}
+
+.tool-center {
+    margin-left: *;
+    margin-right: *;
+    flow: horizontal;
+    border-spacing: 8px;
+}
+
+.pill-btn {
+    behavior: clickable;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 7px;
+    background: #1b1b21;
+    border: 1px solid #2b2b34;
+    color: #d4d4d8;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    flow: horizontal;
+    content-vertical-align: middle;
+    content-horizontal-align: center;
+    white-space: nowrap;
+}
+
+.pill-btn:hover {
+    background: #25252d;
+    border-color: #3a3a46;
+    color: #ffffff;
+}
+
+.pill-btn:active {
+    background: #1f1f27;
+}
+
+.pill-btn.active {
+    background: #25252e;
+    border-color: #3e3e4a;
+    color: #fafafa;
+}
+
+body.theme-light .pill-btn {
+    background: #f4f4f5;
+    border-color: #d4d4d8;
+    color: #27272a;
+}
+
+body.theme-light .pill-btn.active {
+    background: #e4e4e7;
+    border-color: #a1a1aa;
+    color: #09090b;
+}
+
+/* Status Bar */
+.dt-status-bar {
+    width: *;
+    height: 18px;
+    flow: horizontal;
+    content-vertical-align: middle;
+    border-spacing: 12px;
+    font-size: 12px;
+    color: #8e8e98;
+}
+
+.status-sel {
+    color: #8e8e98;
+    white-space: nowrap;
+}
+
+.status-sel.has-sel {
+    color: #f4f4f5;
+    font-weight: 500;
+}
+
+body.theme-light .status-sel.has-sel {
+    color: #18181b;
+}
+
+.status-range,
+.status-meta {
+    color: #71717a;
+    white-space: nowrap;
+}
+
+.status-paused {
+    color: #f59e0b;
+    font-weight: 500;
+}
+
+/* --------------------------------------------------------------------------
+   Virtualized DataTable Grid
+   -------------------------------------------------------------------------- */
+#dtBox {
+    width: *;
+    height: 1*;
+    flow: vertical;
+    background: #131317;
+    border: 1px solid #26262f;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+body.theme-light #dtBox {
+    background: #ffffff;
+    border-color: #e4e4e7;
+}
+
+#dtGridArea {
+    width: *;
+    height: 1*;
+    flow: horizontal;
+    overflow: hidden;
+}
+
+#dtCanvas {
+    width: 1*;
+    height: *;
+    min-width: 0;
+    overflow: hidden;
+    background: #131317;
+}
+
+body.theme-light #dtCanvas {
+    background: #ffffff;
+}
+
+text.dt-gtxt-cell {
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    width: max-content;
+    white-space: nowrap;
+}
+
+text.dt-gtxt-th {
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    width: max-content;
+    white-space: nowrap;
+}
+
+/* Custom Virtual Scrollbars */
+#dtVScroll {
+    width: 11px;
+    min-width: 11px;
+    height: *;
+    position: relative;
+    background: #121216;
+    border-left: 1px solid #222229;
+}
+
+body.theme-light #dtVScroll {
+    background: #f4f4f5;
+    border-left-color: #e4e4e7;
+}
+
+#dtVThumb {
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    top: 0;
+    height: 36px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.20);
+}
+
+#dtVThumb:hover,
+#dtVThumb.dragging {
+    background: rgba(255, 255, 255, 0.36);
+}
+
+body.theme-light #dtVThumb {
+    background: rgba(0, 0, 0, 0.22);
+}
+
+#dtHBar {
+    width: *;
+    height: 11px;
+    min-height: 11px;
+    flow: horizontal;
+    background: #121216;
+    border-top: 1px solid #222229;
+}
+
+body.theme-light #dtHBar {
+    background: #f4f4f5;
+    border-top-color: #e4e4e7;
+}
+
+.dt-h-spacer {
+    width: 200px;
+    min-width: 200px;
+    height: *;
+    border-right: 1px solid #2a2a33;
+}
+
+body.theme-light .dt-h-spacer {
+    border-right-color: #e4e4e7;
+}
+
+#dtHScroll {
+    width: 1*;
+    height: *;
+    position: relative;
+}
+
+#dtHThumb {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 0;
+    width: 60px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.20);
+}
+
+#dtHThumb:hover,
+#dtHThumb.dragging {
+    background: rgba(255, 255, 255, 0.36);
+}
+
+body.theme-light #dtHThumb {
+    background: rgba(0, 0, 0, 0.22);
+}
+
+.dt-h-corner {
+    width: 11px;
+    min-width: 11px;
+    height: *;
+    border-left: 1px solid #222229;
+}
+
+/* --------------------------------------------------------------------------
+   Placeholder View for Other Sidebar Demos
+   -------------------------------------------------------------------------- */
+#viewPlaceholder {
+    width: *;
+    height: 1*;
+    padding: 36px;
+    flow: vertical;
+}
+
+.ph-card {
+    width: *;
+    max-width: 600px;
+    padding: 24px;
+    background: #16161b;
+    border: 1px solid #272730;
+    border-radius: 10px;
+    flow: vertical;
+    border-spacing: 10px;
+}
+
+body.theme-light .ph-card {
+    background: #f8f8fa;
+    border-color: #e4e4e7;
+}
+
+.ph-badge {
+    width: max-content;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: #23232c;
+    color: #a3e635;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.ph-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: #fafafa;
+}
+
+body.theme-light .ph-title {
+    color: #18181b;
+}
+
+.ph-desc {
+    font-size: 13px;
+    line-height: 19px;
+    color: #a1a1aa;
+}
+
+.ph-actions {
+    padding-top: 6px;
+    flow: horizontal;
+}

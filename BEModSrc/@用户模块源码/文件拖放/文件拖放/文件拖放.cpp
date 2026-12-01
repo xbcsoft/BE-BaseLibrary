@@ -7,8 +7,6 @@
 *  @description: 实现了窗口及控件的文件拖放注册与卸载。
 */
 #include "stdafx.h"
-#include <BECore/BECore.h>
-#include <shellapi.h>
 
 // 内部使用的属性名
 #define PROP_OLDWNDPROC L"BE_DragDrop_OldWndProc"
@@ -16,7 +14,7 @@
 #define PROP_OLDEXSTYLE L"BE_DragDrop_OldExStyle"
 
 // 以换行符"\r\n"进行分割
-typedef void (CALLBACK* 文件拖放回调)(const wchar_t* 文件列表);
+using 文件拖放回调 = be::function<void(const wchar_t* 文件列表)>;
 
 // 内部函数声明
 namespace {
@@ -30,7 +28,7 @@ void _文件拖放_突破权限(HWND hwnd);
  * @return bool 是否成功
  */
 bool 文件拖放_注册(HWND 控件句柄, 文件拖放回调 回调) {
-	if (!IsWindow(控件句柄) || 回调 == nullptr) return false;
+	if (!IsWindow(控件句柄) || !回调) return false;
 
 	// 检查是否已经注册
 	if (GetPropW(控件句柄, PROP_OLDWNDPROC) != nullptr) return false;
@@ -41,7 +39,7 @@ bool 文件拖放_注册(HWND 控件句柄, 文件拖放回调 回调) {
 
 	// 2. 备份信息
 	SetPropW(控件句柄, PROP_OLDEXSTYLE, (HANDLE)oldExStyle);
-	SetPropW(控件句柄, PROP_CALLBACK, (HANDLE)回调);
+	SetPropW(控件句柄, PROP_CALLBACK, (HANDLE)new 文件拖放回调(be::move(回调)));
 
 	// 3. 子类化
 	WNDPROC oldWndProc = (WNDPROC)SetWindowLongPtrW(控件句柄, GWLP_WNDPROC, (LONG_PTR)_文件拖放_窗口回调);
@@ -69,7 +67,11 @@ bool 文件拖放_卸载(HWND 控件句柄) {
 	LONG_PTR oldExStyle = (LONG_PTR)GetPropW(控件句柄, PROP_OLDEXSTYLE);
 	SetWindowLongPtrW(控件句柄, GWL_EXSTYLE, oldExStyle);
 
-	// 3. 移除属性
+	// 3. 移除属性并释放回调对象
+	文件拖放回调* callback = (文件拖放回调*)GetPropW(控件句柄, PROP_CALLBACK);
+	if (callback) {
+		delete callback;
+	}
 	RemovePropW(控件句柄, PROP_OLDWNDPROC);
 	RemovePropW(控件句柄, PROP_CALLBACK);
 	RemovePropW(控件句柄, PROP_OLDEXSTYLE);
@@ -80,7 +82,7 @@ namespace {
 
 LRESULT CALLBACK _文件拖放_窗口回调(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam) {
 	WNDPROC oldWndProc = (WNDPROC)GetPropW(hwnd, PROP_OLDWNDPROC);
-	文件拖放回调 callback = (文件拖放回调)GetPropW(hwnd, PROP_CALLBACK);
+	文件拖放回调* callback = (文件拖放回调*)GetPropW(hwnd, PROP_CALLBACK);
 
 	if (iMsg == WM_DROPFILES) {
 		HDROP hDrop = (HDROP)wParam;
@@ -100,8 +102,8 @@ LRESULT CALLBACK _文件拖放_窗口回调(HWND hwnd, UINT iMsg, WPARAM wParam,
 		}
 		DragFinish(hDrop);
 
-		if (callback && allFiles.len() > 0) {
-			callback(allFiles);
+		if (callback && *callback && allFiles.len() > 0) {
+			(*callback)(allFiles);
 		}
 		return 0;
 	}

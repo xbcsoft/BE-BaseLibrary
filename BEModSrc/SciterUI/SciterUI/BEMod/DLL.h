@@ -7,7 +7,7 @@
 #endif
 
 namespace DLL{
-EXTBYTE sciter[2480178];
-EXTBYTE sciter64[3037190];
+EXTBYTE sciter[2481662];
+EXTBYTE sciter64[3036816];
 
 }

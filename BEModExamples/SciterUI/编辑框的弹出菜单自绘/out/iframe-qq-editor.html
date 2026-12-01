@@ -40,7 +40,6 @@
             color: #333333;
             font-size: 14px;
             text-selection-background-color: #087dd1;
-            text-selection-color: #ffffff;
         }
         .qq-input:focus,
         .qq-input[text-menu-open] {
@@ -273,7 +272,13 @@
                 clearTextSelection(activeTextContextTarget);
             }
         });
+        // 阻止 <popup> 内的 mousedown 向上冒泡到锚点元素（复刻为按钮 anchor.popup() 时可防止锚点误判再次点击而提前关窗）
+        textContextMenu.addEventListener("mousedown", function(evt) {
+            evt.stopPropagation();
+        });
+        // Sciter <popup> 菜单项不建议挂 behavior: clickable + click，统一在 popup 上监听 mouseup 并排除右键抬起
         textContextMenu.addEventListener("mouseup", function(evt) {
+            if (evt.button === 2) return;
             var item = evt.target.closest(".context-command-item");
             if (!item) return;
             evt.preventDefault();

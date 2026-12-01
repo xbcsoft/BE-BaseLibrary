@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- 方案D：主窗口使用 window-frame="solid"（非分层），自绘阴影由 shadow.html 外挂分层阴影窗负责 -->
+<html window-frame="solid">
+<head>
+    <meta charset="UTF-8">
+    <title>SciterUI 方案B（HTML自绘外挂阴影）</title>
+ <style>
+	  html { background: #ffffff; }
+	  body {
+			margin: 0;
+			width: *; height: *;
+			overflow: hidden;
+			background: #ffffff;
+			flow: vertical;
+	  }
+	  #titlebar {
+			height: 30px;
+			flow: horizontal;
+			content-vertical-align: middle;
+			background: #f0f0f0;
+			border-bottom: 1px solid #ddd;
+	  }
+	  #titlewin { margin-right: *; padding-left: 10px; font-size: 12px; color: #333; }
+	  .title-btn {
+			behavior: clickable;
+			width: 42px; height: 100%;
+			padding: 0; border: 0; border-radius: 0;
+			flow: horizontal;
+			content-horizontal-align: center;
+			content-vertical-align: middle;
+			background: transparent;
+	  }
+	  .title-btn:hover { background: rgba(0,0,0,0.06); }
+	  .title-btn:active { background: rgba(0,0,0,0.12); }
+	  .title-btn.btn-close:hover { background: #e81123; }
+	  .title-btn.btn-close:active { background: #bb124a; }
+	  .title-btn svg { width: 10px; height: 10px; stroke: #64748b; stroke-width: 0.7; fill: none; display: block; }
+	  .title-btn.btn-close:hover svg, .title-btn.btn-close:active svg { stroke: #ffffff; }
+	  .title-btn .icon-restore { display: none; }
+	  html[window-maximized] .icon-maximize { display: none; }
+	  html[window-maximized] .icon-restore { display: block; }
+	  #contentwin {
+			width: *; height: *;
+			padding: 20px;
+			overflow: auto;
+	  }
+ </style>
+</head>
+<body>
+    <div id="titlebar" role="window-caption">
+        <span id="titlewin">SciterUI 方案B（HTML外挂阴影）</span>
+        <button class="title-btn" role="window-minimize" title="最小化">
+            <svg viewBox="0 0 10 10"><line x1="0" y1="5" x2="10" y2="5" /></svg>
+        </button>
+        <button class="title-btn btn-maximize" role="window-maximize" title="最大化">
+			<svg class="icon-maximize" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" /></svg>
+			<svg class="icon-restore" viewBox="0 0 10 10"><rect x="0.5" y="2.5" width="7" height="7" /><path d="M 2.5 0.5 L 9.5 0.5 L 9.5 7.5" /></svg>
+        </button>
+        <button class="title-btn btn-close" role="window-close" title="关闭">
+            <svg viewBox="0 0 10 10"><line x1="0.5" y1="0.5" x2="9.5" y2="9.5" /><line x1="9.5" y1="0.5" x2="0.5" y2="9.5" /></svg>
+        </button>
+    </div>
+    <div id="contentwin">
+        hello world
+    </div>
+</body>
+</html>
